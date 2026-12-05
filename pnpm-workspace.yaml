@@ -52,3 +52,15 @@ overrides:
   # the lockfile only: an npm install of the CLI still gets skills' own 7.x range.
   # Remove once skills depends on tar >=8.0.2 (check: pnpm why tar).
   tar@<8.0.2: '>=8.0.2 <9'
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vitest@*: 5.1.2
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vitest: 5.1.2
+  vite-plus: 1.9.0
+  '@vitest/ui': 5.1.2
+peerDependencyRules:
+  allowAny:
+    - vitest
+  allowedVersions:
+    vitest: '*'
