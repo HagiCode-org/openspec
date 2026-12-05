@@ -144,15 +144,30 @@ jobs:
           fi
           # Tag = the upstream tag itself: the same name and the very same tag object (annotated
           # or not) as in the upstream repository, so `git fetch upstream --tags` finds no
-          # conflict. The fork shares objects with upstream, so the ref can point at it.
+          # conflict. The fork shares objects with upstream, so the ref can point at it. A fork
+          # may already carry upstream's tag (GitHub copies tags when it forks); then it is kept
+          # when it is the same object, and the run fails when it is not.
           tag_object="$(gh api "repos/${UPSTREAM_REPO}/git/ref/tags/${UPSTREAM_TAG}" --jq .object.sha)"
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${RELEASE_TAG}" -f sha="${tag_object}" >/dev/null
+          echo "upstream tag object: ${tag_object}"
+          existing="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq .object.sha 2>/dev/null || true)"
+          created=0
+          if [ -z "$existing" ]; then
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${RELEASE_TAG}" -f sha="${tag_object}" >/dev/null
+            created=1
+            echo "created tag ${RELEASE_TAG}"
+          elif [ "$existing" = "$tag_object" ]; then
+            echo "tag ${RELEASE_TAG} already is the upstream tag object"
+          else
+            echo "tag ${RELEASE_TAG} exists here as ${existing}, but upstream has ${tag_object}; refusing to continue"
+            exit 1
+          fi
           # Fail closed: the tag must resolve to the commit this build was made from.
           [ "$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_TAG}" --jq .sha)" = "$upstream_commit" ] || {
             echo "tag ${RELEASE_TAG} does not resolve to the upstream commit ${upstream_commit}"
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" >/dev/null
+            [ "$created" = 1 ] && gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" >/dev/null
             exit 1
           }
+          echo "creating release ${RELEASE_TAG}"
           gh release create "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
