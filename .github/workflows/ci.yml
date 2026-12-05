@@ -182,7 +182,7 @@ jobs:
 
       - name: Run docs tests
         run: >-
-          pnpm exec vitest run
+          pnpm exec vp test run
           test/apply-docs-claims.test.ts
           test/lifecycle-docs-claims.test.ts
           test/upgrade-to-2-docs-claims.test.ts
@@ -302,7 +302,7 @@ jobs:
       - name: Upgrade released projects
         env:
           OPENSPEC_RELEASE_UPGRADES: '1'
-        run: pnpm exec vitest run test/cli-e2e/upgrade-from-releases.test.ts
+        run: pnpm exec vp test run test/cli-e2e/upgrade-from-releases.test.ts
 
   nix-flake-validate:
     name: Nix Flake Validation
