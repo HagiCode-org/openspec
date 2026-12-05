@@ -1,79 +1,79 @@
-import { describe, it, expect } from 'vitest';
-import type { CommandContent, ToolCommandAdapter, GeneratedCommand } from '../../../src/core/command-generation/types.js';
+import { describe, it, expect } from "vite-plus/test"
+import type { CommandContent, ToolCommandAdapter, GeneratedCommand } from "../../../src/core/command-generation/types.js"
 
-describe('command-generation/types', () => {
-  describe('CommandContent interface', () => {
-    it('should allow creating valid command content', () => {
+describe("command-generation/types", () => {
+  describe("CommandContent interface", () => {
+    it("should allow creating valid command content", () => {
       const content: CommandContent = {
-        id: 'explore',
-        name: 'OpenSpec Explore',
-        description: 'Enter explore mode for thinking',
-        category: 'Workflow',
-        tags: ['workflow', 'explore'],
-        body: 'This is the command body content.',
-      };
+        id: "explore",
+        name: "OpenSpec Explore",
+        description: "Enter explore mode for thinking",
+        category: "Workflow",
+        tags: ["workflow", "explore"],
+        body: "This is the command body content.",
+      }
 
-      expect(content.id).toBe('explore');
-      expect(content.name).toBe('OpenSpec Explore');
-      expect(content.description).toBe('Enter explore mode for thinking');
-      expect(content.category).toBe('Workflow');
-      expect(content.tags).toEqual(['workflow', 'explore']);
-      expect(content.body).toBe('This is the command body content.');
-    });
+      expect(content.id).toBe("explore")
+      expect(content.name).toBe("OpenSpec Explore")
+      expect(content.description).toBe("Enter explore mode for thinking")
+      expect(content.category).toBe("Workflow")
+      expect(content.tags).toEqual(["workflow", "explore"])
+      expect(content.body).toBe("This is the command body content.")
+    })
 
-    it('should allow empty tags array', () => {
+    it("should allow empty tags array", () => {
       const content: CommandContent = {
-        id: 'test',
-        name: 'Test',
-        description: 'Test command',
-        category: 'Test',
+        id: "test",
+        name: "Test",
+        description: "Test command",
+        category: "Test",
         tags: [],
-        body: 'Body',
-      };
+        body: "Body",
+      }
 
-      expect(content.tags).toEqual([]);
-    });
-  });
+      expect(content.tags).toEqual([])
+    })
+  })
 
-  describe('ToolCommandAdapter interface contract', () => {
-    it('should implement adapter with getFilePath and formatFile', () => {
+  describe("ToolCommandAdapter interface contract", () => {
+    it("should implement adapter with getFilePath and formatFile", () => {
       const mockAdapter: ToolCommandAdapter = {
-        toolId: 'test-tool',
+        toolId: "test-tool",
         getFilePath(commandId: string): string {
-          return `.test/${commandId}.md`;
+          return `.test/${commandId}.md`
         },
         formatFile(content: CommandContent): string {
-          return `---\nname: ${content.name}\n---\n\n${content.body}\n`;
+          return `---\nname: ${content.name}\n---\n\n${content.body}\n`
         },
-      };
+      }
 
-      expect(mockAdapter.toolId).toBe('test-tool');
-      expect(mockAdapter.getFilePath('explore')).toBe('.test/explore.md');
+      expect(mockAdapter.toolId).toBe("test-tool")
+      expect(mockAdapter.getFilePath("explore")).toBe(".test/explore.md")
 
       const content: CommandContent = {
-        id: 'test',
-        name: 'Test Command',
-        description: 'Desc',
-        category: 'Cat',
+        id: "test",
+        name: "Test Command",
+        description: "Desc",
+        category: "Cat",
         tags: [],
-        body: 'Body content',
-      };
+        body: "Body content",
+      }
 
-      const formatted = mockAdapter.formatFile(content);
-      expect(formatted).toContain('name: Test Command');
-      expect(formatted).toContain('Body content');
-    });
-  });
+      const formatted = mockAdapter.formatFile(content)
+      expect(formatted).toContain("name: Test Command")
+      expect(formatted).toContain("Body content")
+    })
+  })
 
-  describe('GeneratedCommand interface', () => {
-    it('should represent generated command output', () => {
+  describe("GeneratedCommand interface", () => {
+    it("should represent generated command output", () => {
       const generated: GeneratedCommand = {
-        path: '.claude/commands/opsx/explore.md',
-        fileContent: '---\nname: Test\n---\n\nBody\n',
-      };
+        path: ".claude/commands/opsx/explore.md",
+        fileContent: "---\nname: Test\n---\n\nBody\n",
+      }
 
-      expect(generated.path).toBe('.claude/commands/opsx/explore.md');
-      expect(generated.fileContent).toContain('name: Test');
-    });
-  });
-});
+      expect(generated.path).toBe(".claude/commands/opsx/explore.md")
+      expect(generated.fileContent).toContain("name: Test")
+    })
+  })
+})

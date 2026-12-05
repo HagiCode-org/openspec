@@ -6,14 +6,12 @@
  * rather than surprising a build.
  */
 
-const CI_DISABLED_VALUES = new Set(['', 'false', '0', 'no', 'off']);
+const CI_DISABLED_VALUES = new Set(["", "false", "0", "no", "off"])
 
 /**
  * True when `CI` is set to anything other than an explicit off-value.
  */
-export function isCiEnvironment(
-  env: NodeJS.ProcessEnv = process.env
-): boolean {
-  const value = env.CI;
-  return value !== undefined && !CI_DISABLED_VALUES.has(value.trim().toLowerCase());
+export function isCiEnvironment(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env.CI
+  return value !== undefined && !CI_DISABLED_VALUES.has(value.trim().toLowerCase())
 }

@@ -5,12 +5,12 @@
  * https://github.com/atomgit-atomcode/atomcode#custom-commands
  */
 
-import path from 'path';
-import { stringify } from 'yaml';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
+import path from "path"
+import { stringify } from "yaml"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
 
 /** A workflow declares its invocation input with an `**Input**:` heading. */
-const INPUT_HEADING = /^\*\*Input\*\*:/m;
+const INPUT_HEADING = /^\*\*Input\*\*:/m
 
 /**
  * AtomCode adapter for command generation.
@@ -28,24 +28,24 @@ const INPUT_HEADING = /^\*\*Input\*\*:/m;
  * carrying an `**Input**:` contract declare `optional` and receive $ARGUMENTS.
  */
 export const atomcodeAdapter: ToolCommandAdapter = {
-  toolId: 'atomcode',
+  toolId: "atomcode",
 
   getFilePath(commandId: string): string {
-    return path.join('.atomcode', 'commands', `opsx-${commandId}.md`);
+    return path.join(".atomcode", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
     // Keep ordinary descriptions plain for the literal custom-command parser,
     // while keeping special values valid YAML for frontmatter consumers.
-    const description = stringify({ description: content.description }, { lineWidth: 0, blockQuote: false });
-    const acceptsInput = INPUT_HEADING.test(content.body);
-    const argumentsBlock = acceptsInput ? '\n**Provided arguments**: $ARGUMENTS\n' : '';
+    const description = stringify({ description: content.description }, { lineWidth: 0, blockQuote: false })
+    const acceptsInput = INPUT_HEADING.test(content.body)
+    const argumentsBlock = acceptsInput ? "\n**Provided arguments**: $ARGUMENTS\n" : ""
     return `---
 name: opsx-${content.id}
-${description}args: ${acceptsInput ? 'optional' : 'none'}
+${description}args: ${acceptsInput ? "optional" : "none"}
 ---
 ${argumentsBlock}
 ${content.body}
-`;
+`
   },
-};
+}

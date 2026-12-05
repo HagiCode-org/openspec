@@ -4,9 +4,9 @@
  * Formats commands for Crush following its frontmatter specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue, formatTagsArray } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue, formatTagsArray } from "../yaml.js"
 
 /**
  * Crush adapter for command generation.
@@ -14,10 +14,10 @@ import { escapeYamlValue, formatTagsArray } from '../yaml.js';
  * Frontmatter: name, description, category, tags
  */
 export const crushAdapter: ToolCommandAdapter = {
-  toolId: 'crush',
+  toolId: "crush",
 
   getFilePath(commandId: string): string {
-    return path.join('.crush', 'commands', 'opsx', `${commandId}.md`);
+    return path.join(".crush", "commands", "opsx", `${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -29,6 +29,6 @@ tags: ${formatTagsArray(content.tags)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

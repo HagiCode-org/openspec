@@ -22,12 +22,12 @@
 //
 // Page descriptions come from each page's leading `> ...` blockquote, lifted
 // into frontmatter by sync-docs.mjs. Don't duplicate them here.
-export const docsDir = '../docs-lab';
+export const docsDir = "../docs-lab"
 
 /** Ordered sections; each becomes a labeled group in the sidebar. */
 export const sections = [
   {
-    label: 'Start',
+    label: "Start",
     pages: [
       // TEMPORARY (2026-08-21): the Overview page is pulled from the site while
       // docs-lab/start/overview.md is rewritten from scratch (it's a TODO stub).
@@ -37,9 +37,9 @@ export const sections = [
       // remove both redirects. The `index` slug is a router requirement (it
       // serves /docs); the authored source file is overview.md.
       // { source: 'start/overview.md', slug: 'index' },
-      { source: 'start/installation.md', slug: 'installation' },
-      { source: 'start/setup.md', slug: 'setup' },
-      { source: 'start/quickstart.md', slug: 'quickstart' },
+      { source: "start/installation.md", slug: "installation" },
+      { source: "start/setup.md", slug: "setup" },
+      { source: "start/quickstart.md", slug: "quickstart" },
     ],
   },
   // Guides are held back until the pages are drafted. Re-publish one by moving
@@ -81,44 +81,44 @@ export const sections = [
   },
   */
   {
-    label: 'Customize',
+    label: "Customize",
     pages: [
-      { source: 'customize/overview.md', slug: 'customize' },
-      { source: 'customize/profiles.md', slug: 'profiles' },
-      { source: 'customize/project-config.md', slug: 'project-config' },
-      { source: 'customize/lifecycle-actions.md', slug: 'lifecycle-actions' },
-      { source: 'customize/schemas.md', slug: 'customize-schemas' },
+      { source: "customize/overview.md", slug: "customize" },
+      { source: "customize/profiles.md", slug: "profiles" },
+      { source: "customize/project-config.md", slug: "project-config" },
+      { source: "customize/lifecycle-actions.md", slug: "lifecycle-actions" },
+      { source: "customize/schemas.md", slug: "customize-schemas" },
     ],
   },
   {
-    label: 'Multi-repo (beta)',
+    label: "Multi-repo (beta)",
     pages: [
-      { source: 'multi-repo/stores.md', slug: 'stores' },
-      { source: 'multi-repo/worksets.md', slug: 'worksets' },
+      { source: "multi-repo/stores.md", slug: "stores" },
+      { source: "multi-repo/worksets.md", slug: "worksets" },
     ],
   },
   {
-    label: 'Reference',
+    label: "Reference",
     pages: [
-      { source: 'reference/skills.md', slug: 'skills' },
-      { source: 'reference/cli.md', slug: 'cli' },
+      { source: "reference/skills.md", slug: "skills" },
+      { source: "reference/cli.md", slug: "cli" },
       {
-        folder: 'schemas',
-        label: 'Schemas',
+        folder: "schemas",
+        label: "Schemas",
         pages: [
-          { source: 'reference/schemas/index.md', slug: 'schemas/index' },
-          { source: 'reference/schemas/schema-yaml.md', slug: 'schemas/schema-yaml' },
-          { source: 'reference/schemas/spec-driven/index.md', slug: 'schemas/spec-driven' },
+          { source: "reference/schemas/index.md", slug: "schemas/index" },
+          { source: "reference/schemas/schema-yaml.md", slug: "schemas/schema-yaml" },
+          { source: "reference/schemas/spec-driven/index.md", slug: "schemas/spec-driven" },
         ],
       },
       {
-        folder: 'configuration',
-        label: 'Configuration',
+        folder: "configuration",
+        label: "Configuration",
         pages: [
-          { source: 'reference/configuration/index.md', slug: 'configuration/index' },
-          { source: 'reference/configuration/config-yaml.md', slug: 'configuration/config-yaml' },
-          { source: 'reference/configuration/change-metadata.md', slug: 'configuration/change-metadata' },
-          { source: 'reference/configuration/config-json.md', slug: 'configuration/config-json' },
+          { source: "reference/configuration/index.md", slug: "configuration/index" },
+          { source: "reference/configuration/config-yaml.md", slug: "configuration/config-yaml" },
+          { source: "reference/configuration/change-metadata.md", slug: "configuration/change-metadata" },
+          { source: "reference/configuration/config-json.md", slug: "configuration/config-json" },
           // TODO (held back 2026-08-21): Environment variables and Stores are
           // headings only, so they stay out of the nav until written. The
           // markdown stays in docs-lab/reference/configuration/. Links to them
@@ -128,8 +128,8 @@ export const sections = [
           // { source: 'reference/configuration/stores.md', slug: 'configuration/stores' },
         ],
       },
-      { source: 'reference/supported-tools.md', slug: 'supported-tools' },
-      { source: 'reference/glossary.md', slug: 'glossary' },
+      { source: "reference/supported-tools.md", slug: "supported-tools" },
+      { source: "reference/glossary.md", slug: "glossary" },
       // TODO (held back 2026-08-21): Architecture is not written yet (all three
       // pages are headings only), so the group is hidden until we get to it.
       // The markdown stays in docs-lab/reference/architecture/. Links to these
@@ -150,17 +150,17 @@ export const sections = [
   },
   // One page per release that needs action, newest first.
   {
-    label: 'Upgrading',
+    label: "Upgrading",
     pages: [
       // Not `upgrade-to-2-1`: the search index names each section of a page
       // `<url>-<n>`, so that slug collides with the first section of `upgrade-to-2`.
-      { source: 'help/upgrade-to-2-1.md', slug: 'upgrade-2-1' },
-      { source: 'help/upgrade-to-2.md', slug: 'upgrade-to-2' },
+      { source: "help/upgrade-to-2-1.md", slug: "upgrade-2-1" },
+      { source: "help/upgrade-to-2.md", slug: "upgrade-to-2" },
     ],
   },
   {
-    label: 'Community',
-    pages: [{ source: 'community/index.md', slug: 'community' }],
+    label: "Community",
+    pages: [{ source: "community/index.md", slug: "community" }],
   },
   // TODO (held back 2026-08-21): Help and Legacy are not written yet (FAQ has one
   // answer, Troubleshooting and Migration are headings only), so both sections
@@ -181,8 +181,8 @@ export const sections = [
     pages: [{ source: 'help/legacy/migration.md', slug: 'migration' }],
   },
   */
-];
+]
 
 /** Flat list of every published route (folder entries expanded recursively). */
-const expandEntry = (entry) => (entry.folder ? entry.pages.flatMap(expandEntry) : [entry]);
-export const pages = sections.flatMap((section) => section.pages.flatMap(expandEntry));
+const expandEntry = (entry) => (entry.folder ? entry.pages.flatMap(expandEntry) : [entry])
+export const pages = sections.flatMap((section) => section.pages.flatMap(expandEntry))

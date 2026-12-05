@@ -12,34 +12,29 @@
  * change: `pnpm build && pnpm generate:skills`.
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 
-import { getSkillTemplates, generateSkillFiles } from '../dist/core/shared/skill-generation.js';
-import { transformToSharedSkillReferences } from '../dist/utils/command-references.js';
-import {
-  cleanSkillSubdirectories,
-  prepareSkillDirectory,
-  stripVolatileFrontmatter,
-  SKILLS_DIR,
-} from './skillssh-shared.mjs';
+import { getSkillTemplates, generateSkillFiles } from "../dist/core/shared/skill-generation.js"
+import { transformToSharedSkillReferences } from "../dist/utils/command-references.js"
+import { cleanSkillSubdirectories, prepareSkillDirectory, stripVolatileFrontmatter, SKILLS_DIR } from "./skillssh-shared.mjs"
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = join(repoRoot, SKILLS_DIR);
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
+const outDir = join(repoRoot, SKILLS_DIR)
 
-cleanSkillSubdirectories(outDir);
+cleanSkillSubdirectories(outDir)
 
-let count = 0;
+let count = 0
 for (const { template, dirName } of getSkillTemplates()) {
   // skills.sh installs skill folders only — no /opsx:* commands exist in
   // that channel, so references must point at the skills themselves.
-  const skillDir = prepareSkillDirectory(outDir, dirName);
-  for (const [file, content] of generateSkillFiles(template, 'skills.sh', transformToSharedSkillReferences)) {
-    mkdirSync(dirname(join(skillDir, file)), { recursive: true });
-    writeFileSync(join(skillDir, file), stripVolatileFrontmatter(content), 'utf8');
+  const skillDir = prepareSkillDirectory(outDir, dirName)
+  for (const [file, content] of generateSkillFiles(template, "skills.sh", transformToSharedSkillReferences)) {
+    mkdirSync(dirname(join(skillDir, file)), { recursive: true })
+    writeFileSync(join(skillDir, file), stripVolatileFrontmatter(content), "utf8")
   }
-  count++;
+  count++
 }
 
-console.log(`Generated ${count} skills into ${SKILLS_DIR}/`);
+console.log(`Generated ${count} skills into ${SKILLS_DIR}/`)

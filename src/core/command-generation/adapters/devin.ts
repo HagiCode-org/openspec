@@ -6,9 +6,9 @@
  * same shape Windsurf uses.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue, formatTagsArray } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue, formatTagsArray } from "../yaml.js"
 
 /**
  * Devin Desktop adapter for command generation.
@@ -20,10 +20,10 @@ import { escapeYamlValue, formatTagsArray } from '../yaml.js';
  * registers — see invocation.ts.
  */
 export const devinAdapter: ToolCommandAdapter = {
-  toolId: 'devin',
+  toolId: "devin",
 
   getFilePath(commandId: string): string {
-    return path.join('.devin', 'workflows', `opsx-${commandId}.md`);
+    return path.join(".devin", "workflows", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -35,6 +35,6 @@ tags: ${formatTagsArray(content.tags)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

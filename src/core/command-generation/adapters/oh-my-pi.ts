@@ -6,21 +6,18 @@
  * The filename (minus .md) becomes the slash command name.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
-const OMP_INPUT_HEADING = /^\*\*Input\*\*:[^\n]*$/m;
+const OMP_INPUT_HEADING = /^\*\*Input\*\*:[^\n]*$/m
 
 function injectOmpArgs(body: string): string {
-  if (body.includes('$@') || body.includes('$ARGUMENTS')) {
-    return body;
+  if (body.includes("$@") || body.includes("$ARGUMENTS")) {
+    return body
   }
 
-  return body.replace(
-    OMP_INPUT_HEADING,
-    (heading) => `${heading}\n**Provided arguments**: $@`
-  );
+  return body.replace(OMP_INPUT_HEADING, (heading) => `${heading}\n**Provided arguments**: $@`)
 }
 
 /**
@@ -35,10 +32,10 @@ function injectOmpArgs(body: string): string {
  * (e.g. /opsx-propose my-feature) are visible to the agent.
  */
 export const ohMyPiAdapter: ToolCommandAdapter = {
-  toolId: 'oh-my-pi',
+  toolId: "oh-my-pi",
 
   getFilePath(commandId: string): string {
-    return path.join('.omp', 'commands', `opsx-${commandId}.md`);
+    return path.join(".omp", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -47,6 +44,6 @@ description: ${escapeYamlValue(content.description)}
 ---
 
 ${injectOmpArgs(content.body)}
-`;
+`
   },
-};
+}

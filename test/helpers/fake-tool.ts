@@ -1,7 +1,7 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import * as fs from "node:fs"
+import * as path from "node:path"
 
-import { withPrependedPathEnv } from './path-env.js';
+import { withPrependedPathEnv } from "./path-env.js"
 
 /**
  * Fake opener executables for workset launch tests (resurrected from
@@ -12,55 +12,40 @@ import { withPrependedPathEnv } from './path-env.js';
  */
 
 export interface FakeTool {
-  binDir: string;
-  logPath: string;
+  binDir: string
+  logPath: string
 }
 
-export function createFakeTool(
-  tempDir: string,
-  name: string,
-  options: { exitCode?: number } = {}
-): FakeTool {
-  const binDir = path.join(tempDir, `fake-${name}-bin`);
-  const logPath = path.join(tempDir, `${name}-launch.json`);
-  const recorderPath = path.join(binDir, 'record-launch.cjs');
-  const exitCode = options.exitCode ?? 0;
-  fs.mkdirSync(binDir, { recursive: true });
+export function createFakeTool(tempDir: string, name: string, options: { exitCode?: number } = {}): FakeTool {
+  const binDir = path.join(tempDir, `fake-${name}-bin`)
+  const logPath = path.join(tempDir, `${name}-launch.json`)
+  const recorderPath = path.join(binDir, "record-launch.cjs")
+  const exitCode = options.exitCode ?? 0
+  fs.mkdirSync(binDir, { recursive: true })
   fs.writeFileSync(
     recorderPath,
-    "const fs = require('node:fs');\n" +
-      `fs.writeFileSync(${JSON.stringify(logPath)}, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }));\n` +
-      `process.exit(${exitCode});\n`
-  );
+    "const fs = require('node:fs');\n" + `fs.writeFileSync(${JSON.stringify(logPath)}, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }));\n` + `process.exit(${exitCode});\n`,
+  )
 
-  const posixExecutable = path.join(binDir, name);
-  fs.writeFileSync(
-    posixExecutable,
-    `#!/bin/sh\nexec node ${JSON.stringify(recorderPath)} "$@"\n`
-  );
-  fs.chmodSync(posixExecutable, 0o755);
-  fs.writeFileSync(
-    path.join(binDir, `${name}.cmd`),
-    `@echo off\r\nnode "${recorderPath}" %*\r\n`
-  );
+  const posixExecutable = path.join(binDir, name)
+  fs.writeFileSync(posixExecutable, `#!/bin/sh\nexec node ${JSON.stringify(recorderPath)} "$@"\n`)
+  fs.chmodSync(posixExecutable, 0o755)
+  fs.writeFileSync(path.join(binDir, `${name}.cmd`), `@echo off\r\nnode "${recorderPath}" %*\r\n`)
 
-  return { binDir, logPath };
+  return { binDir, logPath }
 }
 
-export function envWithFakeTools(
-  baseEnv: NodeJS.ProcessEnv,
-  fakes: FakeTool[]
-): NodeJS.ProcessEnv {
-  let env = { ...baseEnv };
+export function envWithFakeTools(baseEnv: NodeJS.ProcessEnv, fakes: FakeTool[]): NodeJS.ProcessEnv {
+  let env = { ...baseEnv }
   for (const fake of fakes) {
-    env = withPrependedPathEnv(env, fake.binDir);
+    env = withPrependedPathEnv(env, fake.binDir)
   }
-  return env;
+  return env
 }
 
 export function readLaunchLog(logPath: string): {
-  cwd: string;
-  args: string[];
+  cwd: string
+  args: string[]
 } {
-  return JSON.parse(fs.readFileSync(logPath, 'utf-8'));
+  return JSON.parse(fs.readFileSync(logPath, "utf-8"))
 }

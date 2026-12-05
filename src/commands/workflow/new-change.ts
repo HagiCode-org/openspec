@@ -7,47 +7,38 @@
  * this command.
  */
 
-import chalk from 'chalk';
-import type { Ora } from 'ora';
-import path from 'path';
-import { createChange, validateChangeName } from '../../utils/change-utils.js';
-import { formatChangeLocation } from '../../core/planning-home.js';
-import {
-  resolveRootForCommand,
-  RootSelectionError,
-  toPlanningHome,
-  toRootOutput,
-  withStoreFlag,
-  type ResolvedOpenSpecRoot,
-  type RootOutput,
-  isStoreSelectedRoot,
-} from '../../core/root-selection.js';
-import { readProjectConfig } from '../../core/project-config.js';
-import { printJson, statusFromError, validateSchemaExists } from './shared.js';
+import chalk from "chalk"
+import type { Ora } from "ora"
+import path from "path"
+import { createChange, validateChangeName } from "../../utils/change-utils.js"
+import { formatChangeLocation } from "../../core/planning-home.js"
+import { resolveRootForCommand, RootSelectionError, toPlanningHome, toRootOutput, withStoreFlag, type ResolvedOpenSpecRoot, type RootOutput, isStoreSelectedRoot } from "../../core/root-selection.js"
+import { readProjectConfig } from "../../core/project-config.js"
+import { printJson, statusFromError, validateSchemaExists } from "./shared.js"
 
 // -----------------------------------------------------------------------------
 // Types
 // -----------------------------------------------------------------------------
 
 export interface NewChangeOptions {
-  description?: string;
-  goal?: string;
-  schema?: string;
-  store?: string;
-  storePath?: string;
-  initiative?: string;
-  areas?: string;
-  json?: boolean;
+  description?: string
+  goal?: string
+  schema?: string
+  store?: string
+  storePath?: string
+  initiative?: string
+  areas?: string
+  json?: boolean
 }
 
 interface NewChangeOutput {
   change: {
-    id: string;
-    path: string;
-    metadataPath: string;
-    schema: string;
-  };
-  root: RootOutput;
+    id: string
+    path: string
+    metadataPath: string
+    schema: string
+  }
+  root: RootOutput
 }
 
 // -----------------------------------------------------------------------------
@@ -56,35 +47,23 @@ interface NewChangeOutput {
 
 function assertRemovedOptionsAbsent(options: NewChangeOptions): void {
   if (options.initiative !== undefined) {
-    throw new RootSelectionError(
-      '--initiative is no longer supported. Normal changes no longer attach to initiatives; --store <id> selects the OpenSpec root.',
-      'initiative_option_removed',
-      { target: 'change.options' }
-    );
+    throw new RootSelectionError("--initiative is no longer supported. Normal changes no longer attach to initiatives; --store <id> selects the OpenSpec root.", "initiative_option_removed", {
+      target: "change.options",
+    })
   }
 
   if (options.areas !== undefined) {
-    throw new RootSelectionError(
-      '--areas is no longer supported. Workspace affected areas are not part of the normal OpenSpec root path.',
-      'areas_option_removed',
-      { target: 'change.options' }
-    );
+    throw new RootSelectionError("--areas is no longer supported. Workspace affected areas are not part of the normal OpenSpec root path.", "areas_option_removed", { target: "change.options" })
   }
 }
 
-function printCreatedChangeHuman(
-  payload: NewChangeOutput,
-  root: ResolvedOpenSpecRoot
-): void {
+function printCreatedChangeHuman(payload: NewChangeOutput, root: ResolvedOpenSpecRoot): void {
   // A relative path is only honest when the root is where the user
   // stands; a distant ancestor root gets the absolute path.
-  const location =
-    !isStoreSelectedRoot(root) && root.path === process.cwd()
-      ? formatChangeLocation(toPlanningHome(root), payload.change.id)
-      : payload.change.path;
-  console.log(`Created change '${payload.change.id}' at ${location}/`);
-  console.log(`Schema: ${payload.change.schema}`);
-  console.log(`Next: ${withStoreFlag(root, `openspec status --change ${payload.change.id}`)}`);
+  const location = !isStoreSelectedRoot(root) && root.path === process.cwd() ? formatChangeLocation(toPlanningHome(root), payload.change.id) : payload.change.path
+  console.log(`Created change '${payload.change.id}' at ${location}/`)
+  console.log(`Schema: ${payload.change.schema}`)
+  console.log(`Next: ${withStoreFlag(root, `openspec status --change ${payload.change.id}`)}`)
 }
 
 /**
@@ -95,113 +74,104 @@ function printCreatedChangeHuman(
  * zero-config; this only makes it visible.
  */
 function printImplicitRootNotice(root: ResolvedOpenSpecRoot): void {
-  if (root.source !== 'implicit') {
-    return;
+  if (root.source !== "implicit") {
+    return
   }
 
-  const openspecDir = path.dirname(root.changesDir);
-  const relative = path.relative(process.cwd(), openspecDir);
-  const location = relative && !relative.startsWith('..') ? relative : openspecDir;
+  const openspecDir = path.dirname(root.changesDir)
+  const relative = path.relative(process.cwd(), openspecDir)
+  const location = relative && !relative.startsWith("..") ? relative : openspecDir
 
-  console.log();
-  console.log(
-    chalk.dim(`Note: no OpenSpec root was found here, so one was created at ${location}/.`)
-  );
-  console.log(
-    chalk.dim(
-      'Run `openspec init` to finish setting this project up, or delete that directory if you meant a different project.'
-    )
-  );
+  console.log()
+  console.log(chalk.dim(`Note: no OpenSpec root was found here, so one was created at ${location}/.`))
+  console.log(chalk.dim("Run `openspec init` to finish setting this project up, or delete that directory if you meant a different project."))
 }
 
 export async function newChangeCommand(name: string | undefined, options: NewChangeOptions): Promise<void> {
-  let spinner: Ora | undefined;
+  let spinner: Ora | undefined
   if (!options.json) {
-    const { default: ora } = await import('ora');
-    spinner = ora();
+    const { default: ora } = await import("ora")
+    spinner = ora()
   }
 
   try {
     if (!name) {
-      throw new Error('Missing required argument <name>');
+      throw new Error("Missing required argument <name>")
     }
 
-    const validation = validateChangeName(name);
+    const validation = validateChangeName(name)
     if (!validation.valid) {
-      throw new Error(validation.error);
+      throw new Error(validation.error)
     }
 
-    assertRemovedOptionsAbsent(options);
+    assertRemovedOptionsAbsent(options)
 
     const root = await resolveRootForCommand(options, {
       json: options.json,
       failurePayload: { change: null },
-    });
+    })
     if (!root) {
-      return;
+      return
     }
 
-    const projectRoot = root.path;
+    const projectRoot = root.path
 
     // Validate schema if provided
     if (options.schema) {
-      validateSchemaExists(options.schema, projectRoot);
+      validateSchemaExists(options.schema, projectRoot)
     }
 
     // Resolve the schema once (--schema, then config, then the root default)
     // and hand it to createChange, so the progress line names the schema the
     // change gets and config warnings print only once. An empty --schema is
     // absent, matching createChange's `if (options.schema)`.
-    const resolvedSchema =
-      options.schema || (readProjectConfig(projectRoot)?.schema ?? root.defaultSchema);
+    const resolvedSchema = options.schema || (readProjectConfig(projectRoot)?.schema ?? root.defaultSchema)
     if (spinner) {
-      spinner.start(`Creating change '${name}' with schema '${resolvedSchema}'...`);
+      spinner.start(`Creating change '${name}' with schema '${resolvedSchema}'...`)
     }
 
     const result = await createChange(projectRoot, name, {
       schema: resolvedSchema,
       defaultSchema: root.defaultSchema,
       changesDir: root.changesDir,
-      metadata: {
-        ...(options.goal ? { goal: options.goal } : {}),
-      },
-    });
+      metadata: options.goal ? { goal: options.goal } : {},
+    })
 
     // If description provided, create README.md with description
     if (options.description) {
-      const { promises: fs } = await import('fs');
-      const readmePath = path.join(result.changeDir, 'README.md');
-      await fs.writeFile(readmePath, `# ${name}\n\n${options.description}\n`, 'utf-8');
+      const { promises: fs } = await import("fs")
+      const readmePath = path.join(result.changeDir, "README.md")
+      await fs.writeFile(readmePath, `# ${name}\n\n${options.description}\n`, "utf-8")
     }
 
     const payload: NewChangeOutput = {
       change: {
         id: name,
         path: result.changeDir,
-        metadataPath: path.join(result.changeDir, '.openspec.yaml'),
+        metadataPath: path.join(result.changeDir, ".openspec.yaml"),
         schema: result.schema,
       },
       root: toRootOutput(root),
-    };
-
-    if (options.json) {
-      printJson(payload);
-      return;
     }
 
-    spinner?.stop();
-    printCreatedChangeHuman(payload, root);
-    printImplicitRootNotice(root);
+    if (options.json) {
+      printJson(payload)
+      return
+    }
+
+    spinner?.stop()
+    printCreatedChangeHuman(payload, root)
+    printImplicitRootNotice(root)
   } catch (error) {
-    spinner?.stop();
+    spinner?.stop()
     if (options.json) {
       printJson({
         change: null,
         status: [statusFromError(error)],
-      });
-      process.exitCode = 1;
-      return;
+      })
+      process.exitCode = 1
+      return
     }
-    throw error;
+    throw error
   }
 }

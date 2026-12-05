@@ -4,9 +4,9 @@
  * Formats commands for Trae IDE following its command specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * Trae adapter for command generation.
@@ -14,10 +14,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Frontmatter: name, description
  */
 export const traeAdapter: ToolCommandAdapter = {
-  toolId: 'trae',
+  toolId: "trae",
 
   getFilePath(commandId: string): string {
-    return path.join('.trae', 'commands', `opsx-${commandId}.md`);
+    return path.join(".trae", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -27,6 +27,6 @@ description: ${escapeYamlValue(content.description)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

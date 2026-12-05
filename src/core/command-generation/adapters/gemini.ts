@@ -4,10 +4,10 @@
  * Formats commands for Gemini CLI following its TOML specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
 
-import { escapeTomlBasicString, escapeTomlMultilineBasicString } from '../toml.js';
+import { escapeTomlBasicString, escapeTomlMultilineBasicString } from "../toml.js"
 
 /**
  * Gemini adapter for command generation.
@@ -15,10 +15,10 @@ import { escapeTomlBasicString, escapeTomlMultilineBasicString } from '../toml.j
  * Format: TOML with description and prompt fields
  */
 export const geminiAdapter: ToolCommandAdapter = {
-  toolId: 'gemini',
+  toolId: "gemini",
 
   getFilePath(commandId: string): string {
-    return path.join('.gemini', 'commands', 'opsx', `${commandId}.toml`);
+    return path.join(".gemini", "commands", "opsx", `${commandId}.toml`)
   },
 
   formatFile(content: CommandContent): string {
@@ -27,6 +27,6 @@ export const geminiAdapter: ToolCommandAdapter = {
 prompt = """
 ${escapeTomlMultilineBasicString(content.body)}
 """
-`;
+`
   },
-};
+}

@@ -8,9 +8,9 @@
  * @see https://gitverse.ru/docs/ai/ai-assistant-gigacode/gigacode-cli/commands
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * GigaCode adapter for command generation.
@@ -18,10 +18,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Format: Markdown with description frontmatter
  */
 export const gigacodeAdapter: ToolCommandAdapter = {
-  toolId: 'gigacode',
+  toolId: "gigacode",
 
   getFilePath(commandId: string): string {
-    return path.join('.gigacode', 'commands', `opsx-${commandId}.md`);
+    return path.join(".gigacode", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -30,6 +30,6 @@ description: ${escapeYamlValue(content.description)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

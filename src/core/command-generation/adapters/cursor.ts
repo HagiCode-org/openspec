@@ -5,9 +5,9 @@
  * Cursor uses a different frontmatter format and file naming convention.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * Cursor adapter for command generation.
@@ -15,10 +15,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Frontmatter: name (as /opsx-<id>), id, category, description
  */
 export const cursorAdapter: ToolCommandAdapter = {
-  toolId: 'cursor',
+  toolId: "cursor",
 
   getFilePath(commandId: string): string {
-    return path.join('.cursor', 'commands', `opsx-${commandId}.md`);
+    return path.join(".cursor", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -30,6 +30,6 @@ description: ${escapeYamlValue(content.description)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

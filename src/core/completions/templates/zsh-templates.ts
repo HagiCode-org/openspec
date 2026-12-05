@@ -42,4 +42,4 @@ _openspec_complete_schemas() {
     schemas+=("$id:$desc")
   done < <(openspec __complete schemas 2>/dev/null)
   _describe "schema" schemas
-}`;
+}`

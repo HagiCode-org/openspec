@@ -6,33 +6,31 @@
 // reads like a diff.
 
 interface Node {
-  type: string;
-  lang?: string | null;
-  value?: string;
-  children?: Node[];
-  [key: string]: unknown;
+  type: string
+  lang?: string | null
+  value?: string
+  children?: Node[]
+  [key: string]: unknown
 }
 
 function transform(node: Node): void {
-  if (!node.children) return;
+  if (!node.children) return
 
   node.children.forEach((child, index) => {
-    transform(child);
-    if (child.type !== 'code' || child.lang !== 'file-steps') return;
+    transform(child)
+    if (child.type !== "code" || child.lang !== "file-steps") return
 
     node.children![index] = {
-      type: 'mdxJsxFlowElement',
-      name: 'FileSteps',
-      attributes: [
-        { type: 'mdxJsxAttribute', name: 'content', value: child.value ?? '' },
-      ],
+      type: "mdxJsxFlowElement",
+      name: "FileSteps",
+      attributes: [{ type: "mdxJsxAttribute", name: "content", value: child.value ?? "" }],
       children: [],
-    };
-  });
+    }
+  })
 }
 
 export function remarkFileSteps() {
   return (tree: Node) => {
-    transform(tree);
-  };
+    transform(tree)
+  }
 }

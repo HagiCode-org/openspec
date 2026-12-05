@@ -1,7 +1,7 @@
-import * as path from 'node:path';
+import * as path from "node:path"
 
 function pathEnvKey(env: NodeJS.ProcessEnv): string {
-  return Object.keys(env).find((key) => key.toLowerCase() === 'path') ?? 'PATH';
+  return Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH"
 }
 
 /**
@@ -11,20 +11,15 @@ function pathEnvKey(env: NodeJS.ProcessEnv): string {
  * from the host's real value (win32 hazard: duplicate Path/PATH with
  * undefined precedence in the child).
  */
-export function withPrependedPathEnv(
-  baseEnv: NodeJS.ProcessEnv,
-  dir: string
-): NodeJS.ProcessEnv {
-  const baseHasPathKey = Object.keys(baseEnv).some(
-    (key) => key.toLowerCase() === 'path'
-  );
-  const key = baseHasPathKey ? pathEnvKey(baseEnv) : pathEnvKey(process.env);
+export function withPrependedPathEnv(baseEnv: NodeJS.ProcessEnv, dir: string): NodeJS.ProcessEnv {
+  const baseHasPathKey = Object.keys(baseEnv).some((key) => key.toLowerCase() === "path")
+  const key = baseHasPathKey ? pathEnvKey(baseEnv) : pathEnvKey(process.env)
   return {
     ...baseEnv,
     [key]: prependPathValue(dir, baseEnv[key] ?? process.env[key]),
-  };
+  }
 }
 
 function prependPathValue(dir: string, currentPath: string | undefined): string {
-  return currentPath ? `${dir}${path.delimiter}${currentPath}` : dir;
+  return currentPath ? `${dir}${path.delimiter}${currentPath}` : dir
 }

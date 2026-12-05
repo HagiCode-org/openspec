@@ -1,4 +1,4 @@
-import { SupportedShell } from '../../utils/shell-detection.js';
+import { SupportedShell } from "../../utils/shell-detection.js"
 
 /**
  * Definition of a command-line flag/option
@@ -7,41 +7,35 @@ export interface FlagDefinition {
   /**
    * Flag name without dashes (e.g., "json", "strict", "no-interactive")
    */
-  name: string;
+  name: string
 
   /**
    * Short flag name without dash (e.g., "y" for "-y")
    */
-  short?: string;
+  short?: string
 
   /**
    * Human-readable description of what the flag does
    */
-  description: string;
+  description: string
 
   /**
    * Whether the flag takes an argument value
    */
-  takesValue?: boolean;
+  takesValue?: boolean
 
   /**
    * Completion type for the flag value.
    */
-  completionType?: PositionalType;
+  completionType?: PositionalType
 
   /**
    * Possible values for the flag (for completion suggestions)
    */
-  values?: string[];
+  values?: string[]
 }
 
-export type PositionalType =
-  | 'change-id'
-  | 'spec-id'
-  | 'change-or-spec-id'
-  | 'path'
-  | 'shell'
-  | 'schema-name';
+export type PositionalType = "change-id" | "spec-id" | "change-or-spec-id" | "path" | "shell" | "schema-name"
 
 /**
  * Definition of a positional argument.
@@ -50,17 +44,17 @@ export interface PositionalDefinition {
   /**
    * Positional name used in generated shell metadata.
    */
-  name: string;
+  name: string
 
   /**
    * Type of positional argument for dynamic completion.
    */
-  type?: PositionalType;
+  type?: PositionalType
 
   /**
    * Whether this positional is optional in the CLI syntax.
    */
-  optional?: boolean;
+  optional?: boolean
 }
 
 /**
@@ -70,27 +64,27 @@ export interface CommandDefinition {
   /**
    * Command name (e.g., "init", "validate", "show")
    */
-  name: string;
+  name: string
 
   /**
    * Human-readable description of the command
    */
-  description: string;
+  description: string
 
   /**
    * Flags/options supported by this command
    */
-  flags: FlagDefinition[];
+  flags: FlagDefinition[]
 
   /**
    * Subcommands (e.g., "change show", "spec validate")
    */
-  subcommands?: CommandDefinition[];
+  subcommands?: CommandDefinition[]
 
   /**
    * Whether this command accepts a positional argument (e.g., item name, path)
    */
-  acceptsPositional?: boolean;
+  acceptsPositional?: boolean
 
   /**
    * Type of positional argument for dynamic completion
@@ -102,12 +96,12 @@ export interface CommandDefinition {
    * - 'schema-name': Complete with available schema names
    * - undefined: No specific completion
    */
-  positionalType?: PositionalType;
+  positionalType?: PositionalType
 
   /**
    * Ordered positional arguments when a command accepts more than one.
    */
-  positionals?: PositionalDefinition[];
+  positionals?: PositionalDefinition[]
 }
 
 /**
@@ -117,7 +111,7 @@ export interface CompletionGenerator {
   /**
    * The shell type this generator targets
    */
-  readonly shell: SupportedShell;
+  readonly shell: SupportedShell
 
   /**
    * Generate the completion script content
@@ -125,5 +119,5 @@ export interface CompletionGenerator {
    * @param commands - Command definitions to generate completions for
    * @returns The shell-specific completion script as a string
    */
-  generate(commands: CommandDefinition[]): string;
+  generate(commands: CommandDefinition[]): string
 }

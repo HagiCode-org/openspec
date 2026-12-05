@@ -1,14 +1,14 @@
-import { parseTaskLines } from '../../utils/task-progress.js';
+import { parseTaskLines } from "../../utils/task-progress.js"
 
 export interface TaskCheckboxDocument {
-  path: string;
-  content: string;
+  path: string
+  content: string
 }
 
 export interface TaskCheckboxIssue {
-  path: string;
-  line: number;
-  message: string;
+  path: string
+  line: number
+  message: string
 }
 
 /**
@@ -29,7 +29,7 @@ export interface TaskCheckboxIssue {
  * An ordered marker runs at most nine digits, as CommonMark and the scenario
  * bullet pattern in `specs-apply.ts` both require.
  */
-const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s+\S/;
+const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s+\S/
 
 /**
  * The indent at which a top-level line stops being content and becomes an
@@ -46,17 +46,17 @@ const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s+\S/;
  * four columns deep with no shallower item above it is not nested under
  * anything, which is precisely what makes it code.
  */
-const CODE_BLOCK_COLUMN = 4;
+const CODE_BLOCK_COLUMN = 4
 
 /** Leading whitespace of a line in visual columns, a tab counting as four. */
 function indentColumns(line: string): number {
-  let column = 0;
+  let column = 0
   for (const char of line) {
-    if (char === ' ') column += 1;
-    else if (char === '\t') column += CODE_BLOCK_COLUMN - (column % CODE_BLOCK_COLUMN);
-    else break;
+    if (char === " ") column += 1
+    else if (char === "\t") column += CODE_BLOCK_COLUMN - (column % CODE_BLOCK_COLUMN)
+    else break
   }
-  return column;
+  return column
 }
 
 /**
@@ -71,17 +71,17 @@ function indentColumns(line: string): number {
  * Deliberately unanchored at the end: `.` does not match `\r`, so `(.*)$` would
  * fail on every line of a CRLF file and blind the scan to fences entirely.
  */
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)/
 
 /**
  * The YAML front-matter delimiter: exactly three dashes. A longer run is a
  * thematic break, so `----` must not open a block that swallows the list under
  * it until the next `---`.
  */
-const FRONT_MATTER = /^-{3}\s*$/;
+const FRONT_MATTER = /^-{3}\s*$/
 
-const COMMENT_OPEN = '<!--';
-const COMMENT_CLOSE = '-->';
+const COMMENT_OPEN = "<!--"
+const COMMENT_CLOSE = "-->"
 
 /**
  * Reports tracked task files that list work as plain bullets or numbered items
@@ -106,79 +106,73 @@ const COMMENT_CLOSE = '-->';
  * that `archive` must still refuse, and it is why the parser stays literal
  * while this scan does not.
  */
-export function findMissingTaskCheckboxIssues(
-  documents: readonly TaskCheckboxDocument[]
-): TaskCheckboxIssue[] {
-  if (documents.length === 0) return [];
-  if (documents.some((document) => parseTaskLines(document.content).length > 0)) return [];
+export function findMissingTaskCheckboxIssues(documents: readonly TaskCheckboxDocument[]): TaskCheckboxIssue[] {
+  if (documents.length === 0) return []
+  if (documents.some((document) => parseTaskLines(document.content).length > 0)) return []
 
-  const issues: TaskCheckboxIssue[] = [];
+  const issues: TaskCheckboxIssue[] = []
   for (const document of documents) {
-    const line = findFirstListItemLine(document.content);
-    if (line === undefined) continue;
+    const line = findFirstListItemLine(document.content)
+    if (line === undefined) continue
     issues.push({
       path: document.path,
       line,
       message:
-        'This change counts as 0 tasks: no line in its tracked task files is a checkbox, ' +
+        "This change counts as 0 tasks: no line in its tracked task files is a checkbox, " +
         'so "openspec list" and "openspec status" report no work and "openspec archive" ' +
         'has nothing to flag as incomplete. Write each task as "- [ ] 1.1 Description".',
-    });
+    })
   }
 
-  return issues;
+  return issues
 }
 
 /** 1-based line of the first list item in rendered content, if any. */
 function findFirstListItemLine(content: string): number | undefined {
-  const lines = content.split('\n');
-  let openFence: { marker: string; length: number } | undefined;
-  let inComment = false;
-  let index = skipFrontMatter(lines);
+  const lines = content.split("\n")
+  let openFence: { marker: string; length: number } | undefined
+  let inComment = false
+  let index = skipFrontMatter(lines)
 
   for (; index < lines.length; index++) {
-    const line = lines[index];
+    const line = lines[index]
 
     if (inComment) {
-      if (line.includes(COMMENT_CLOSE)) inComment = false;
-      continue;
+      if (line.includes(COMMENT_CLOSE)) inComment = false
+      continue
     }
 
-    const fence = line.match(FENCE);
+    const fence = line.match(FENCE)
     if (fence) {
-      const marker = fence[1][0];
-      const length = fence[1].length;
+      const marker = fence[1][0]
+      const length = fence[1].length
       if (openFence === undefined) {
-        openFence = { marker, length };
-      } else if (
-        marker === openFence.marker &&
-        length >= openFence.length &&
-        fence[2].trim() === ''
-      ) {
+        openFence = { marker, length }
+      } else if (marker === openFence.marker && length >= openFence.length && fence[2].trim() === "") {
         // CommonMark: a closer matches its opener's character, runs at least as
         // long, and carries no info string. A shorter or annotated run inside a
         // block is content, so a ```` ``` ```` sample nested in a ```` ```` ````
         // block does not end the block early and expose its bullets.
-        openFence = undefined;
+        openFence = undefined
       }
-      continue;
+      continue
     }
-    if (openFence !== undefined) continue;
+    if (openFence !== undefined) continue
 
     // Only a comment that opens the line hides it. `- [ ] 1.1 do it <!-- note`
     // is a task line first, and the template's own `## 1. <!-- Task Group -->`
     // must not swallow the checklist that follows it.
     if (line.trimStart().startsWith(COMMENT_OPEN)) {
       if (!line.includes(COMMENT_CLOSE, line.indexOf(COMMENT_OPEN) + COMMENT_OPEN.length)) {
-        inComment = true;
+        inComment = true
       }
-      continue;
+      continue
     }
 
-    if (LIST_ITEM.test(line) && indentColumns(line) < CODE_BLOCK_COLUMN) return index + 1;
+    if (LIST_ITEM.test(line) && indentColumns(line) < CODE_BLOCK_COLUMN) return index + 1
   }
 
-  return undefined;
+  return undefined
 }
 
 /**
@@ -190,15 +184,15 @@ function findFirstListItemLine(content: string): number | undefined {
 function skipFrontMatter(lines: readonly string[]): number {
   // A UTF-8 BOM, prepended by Windows editors and PowerShell redirects, would
   // otherwise hide the opener and expose a `tags:` list to the scan.
-  if (lines.length === 0 || !FRONT_MATTER.test(lines[0].replace(/^﻿/, '').trimEnd())) {
-    return 0;
+  if (lines.length === 0 || !FRONT_MATTER.test(lines[0].replace(/^﻿/, "").trimEnd())) {
+    return 0
   }
 
   for (let index = 1; index < lines.length; index++) {
-    if (FRONT_MATTER.test(lines[index].trimEnd())) return index + 1;
+    if (FRONT_MATTER.test(lines[index].trimEnd())) return index + 1
   }
 
   // An unterminated opener is a thematic break, not front matter: rewinding to
   // the top keeps every list in the document visible to the scan.
-  return 0;
+  return 0
 }

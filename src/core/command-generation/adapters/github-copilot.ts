@@ -4,9 +4,9 @@
  * Formats commands for GitHub Copilot following its .prompt.md specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * GitHub Copilot adapter for command generation.
@@ -14,10 +14,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Frontmatter: description
  */
 export const githubCopilotAdapter: ToolCommandAdapter = {
-  toolId: 'github-copilot',
+  toolId: "github-copilot",
 
   getFilePath(commandId: string): string {
-    return path.join('.github', 'prompts', `opsx-${commandId}.prompt.md`);
+    return path.join(".github", "prompts", `opsx-${commandId}.prompt.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -26,6 +26,6 @@ description: ${escapeYamlValue(content.description)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

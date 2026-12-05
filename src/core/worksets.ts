@@ -1,27 +1,16 @@
-import * as nodeFs from 'node:fs';
-import * as path from 'node:path';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { z } from 'zod';
+import * as nodeFs from "node:fs"
+import * as path from "node:path"
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml"
+import { z } from "zod"
 
-import { getGlobalDataDir } from './global-config.js';
-import { FileSystemUtils } from '../utils/file-system.js';
-import {
-  acquireFileLock,
-  makeLockErrorFactory,
-  pathIsFile,
-  releaseFileLock,
-  writeFileAtomically,
-} from './file-state.js';
-import { StoreError } from './store/errors.js';
-import {
-  folderStyleNameProblem,
-  isKebabId,
-  KEBAB_ID_DESCRIPTION,
-  KEBAB_ID_FIX,
-} from './id.js';
-import { formatZodIssues } from './zod-issues.js';
+import { getGlobalDataDir } from "./global-config.js"
+import { FileSystemUtils } from "../utils/file-system.js"
+import { acquireFileLock, makeLockErrorFactory, pathIsFile, releaseFileLock, writeFileAtomically } from "./file-state.js"
+import { StoreError } from "./store/errors.js"
+import { folderStyleNameProblem, isKebabId, KEBAB_ID_DESCRIPTION, KEBAB_ID_FIX } from "./id.js"
+import { formatZodIssues } from "./zod-issues.js"
 
-const fs = nodeFs.promises;
+const fs = nodeFs.promises
 
 /**
  * Personal worksets (slice 7.1): purely local, manually composed,
@@ -32,68 +21,55 @@ const fs = nodeFs.promises;
  * declarations, and nothing is ever written into a member folder.
  */
 
-export const WORKSETS_DIR_NAME = 'worksets';
-export const WORKSETS_FILE_NAME = 'worksets.yaml';
-const CODE_WORKSPACE_EXTENSION = '.code-workspace';
+export const WORKSETS_DIR_NAME = "worksets"
+export const WORKSETS_FILE_NAME = "worksets.yaml"
+const CODE_WORKSPACE_EXTENSION = ".code-workspace"
 
 export interface WorksetPathOptions {
-  globalDataDir?: string;
+  globalDataDir?: string
 }
 
 export interface WorksetMember {
   /** Display label; the .code-workspace folder name. */
-  name: string;
+  name: string
   /** Absolute path to the member directory. */
-  path: string;
+  path: string
 }
 
 export interface Workset {
-  name: string;
+  name: string
   /** Preferred opener id; validated only at open time. */
-  tool?: string;
+  tool?: string
   /** Ordered; the first member is the primary (session cwd). */
-  members: WorksetMember[];
+  members: WorksetMember[]
 }
 
 export interface WorksetsState {
-  version: 1;
-  worksets: Record<string, { tool?: string; members: WorksetMember[] }>;
+  version: 1
+  worksets: Record<string, { tool?: string; members: WorksetMember[] }>
 }
 
 export function getWorksetsDir(options: WorksetPathOptions = {}): string {
-  return FileSystemUtils.joinPath(
-    options.globalDataDir ?? getGlobalDataDir(),
-    WORKSETS_DIR_NAME
-  );
+  return FileSystemUtils.joinPath(options.globalDataDir ?? getGlobalDataDir(), WORKSETS_DIR_NAME)
 }
 
 export function getWorksetsFilePath(options: WorksetPathOptions = {}): string {
-  return FileSystemUtils.joinPath(getWorksetsDir(options), WORKSETS_FILE_NAME);
+  return FileSystemUtils.joinPath(getWorksetsDir(options), WORKSETS_FILE_NAME)
 }
 
-export function getWorksetCodeWorkspacePath(
-  name: string,
-  options: WorksetPathOptions = {}
-): string {
-  return FileSystemUtils.joinPath(
-    getWorksetsDir(options),
-    `${name}${CODE_WORKSPACE_EXTENSION}`
-  );
+export function getWorksetCodeWorkspacePath(name: string, options: WorksetPathOptions = {}): string {
+  return FileSystemUtils.joinPath(getWorksetsDir(options), `${name}${CODE_WORKSPACE_EXTENSION}`)
 }
 
 export function validateWorksetName(name: string): string {
   if (!isKebabId(name)) {
-    throw new StoreError(
-      `Workset name '${name}' ${KEBAB_ID_DESCRIPTION}.`,
-      'invalid_workset_name',
-      {
-        target: 'workset.name',
-        fix: KEBAB_ID_FIX,
-      }
-    );
+    throw new StoreError(`Workset name '${name}' ${KEBAB_ID_DESCRIPTION}.`, "invalid_workset_name", {
+      target: "workset.name",
+      fix: KEBAB_ID_FIX,
+    })
   }
 
-  return name;
+  return name
 }
 
 /**
@@ -103,31 +79,31 @@ export function validateWorksetName(name: string): string {
  */
 export function memberListProblem(members: WorksetMember[]): string | null {
   if (members.length === 0) {
-    return 'members must not be empty';
+    return "members must not be empty"
   }
 
-  const seen = new Set<string>();
+  const seen = new Set<string>()
   for (const member of members) {
-    const labelProblem = memberLabelProblem(member.name);
+    const labelProblem = memberLabelProblem(member.name)
     if (labelProblem !== null) {
-      return labelProblem;
+      return labelProblem
     }
 
     if (seen.has(member.name)) {
-      return `duplicate member name '${member.name}' (use the name=path form to label members distinctly)`;
+      return `duplicate member name '${member.name}' (use the name=path form to label members distinctly)`
     }
-    seen.add(member.name);
+    seen.add(member.name)
 
     if (!path.isAbsolute(member.path)) {
-      return `member path '${member.path}' must be absolute`;
+      return `member path '${member.path}' must be absolute`
     }
   }
 
-  return null;
+  return null
 }
 
 export function memberLabelProblem(label: string): string | null {
-  return folderStyleNameProblem(label, 'member name');
+  return folderStyleNameProblem(label, "member name")
 }
 
 const WorksetMemberSchema = z
@@ -135,123 +111,95 @@ const WorksetMemberSchema = z
     name: z.string(),
     path: z.string(),
   })
-  .strict();
+  .strict()
 
 const WorksetEntrySchema = z
   .object({
     tool: z.string().min(1).optional(),
     members: z.array(WorksetMemberSchema),
   })
-  .strict();
+  .strict()
 
 const WorksetsStateSchema = z
   .object({
     version: z.literal(1),
     worksets: z.record(z.string(), WorksetEntrySchema),
   })
-  .strict();
+  .strict()
 
-function invalidWorksetsFileError(
-  message: string,
-  options: WorksetPathOptions
-): StoreError {
-  return new StoreError(
-    `Invalid worksets file: ${message}`,
-    'invalid_workset_file',
-    {
-      target: 'workset.file',
-      fix: `Repair or remove ${getWorksetsFilePath(options)}.`,
-    }
-  );
+function invalidWorksetsFileError(message: string, options: WorksetPathOptions): StoreError {
+  return new StoreError(`Invalid worksets file: ${message}`, "invalid_workset_file", {
+    target: "workset.file",
+    fix: `Repair or remove ${getWorksetsFilePath(options)}.`,
+  })
 }
 
-export function parseWorksetsState(
-  content: string,
-  options: WorksetPathOptions = {}
-): WorksetsState {
-  let raw: unknown;
+export function parseWorksetsState(content: string, options: WorksetPathOptions = {}): WorksetsState {
+  let raw: unknown
   try {
-    raw = parseYaml(content);
+    raw = parseYaml(content)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw invalidWorksetsFileError(message, options);
+    const message = error instanceof Error ? error.message : String(error)
+    throw invalidWorksetsFileError(message, options)
   }
 
-  const result = WorksetsStateSchema.safeParse(raw);
+  const result = WorksetsStateSchema.safeParse(raw)
   if (!result.success) {
-    throw invalidWorksetsFileError(formatZodIssues(result.error), options);
+    throw invalidWorksetsFileError(formatZodIssues(result.error), options)
   }
 
   for (const [name, entry] of Object.entries(result.data.worksets)) {
     if (!isKebabId(name)) {
-      throw invalidWorksetsFileError(
-        `workset name '${name}' ${KEBAB_ID_DESCRIPTION}`,
-        options
-      );
+      throw invalidWorksetsFileError(`workset name '${name}' ${KEBAB_ID_DESCRIPTION}`, options)
     }
 
-    const problem = memberListProblem(entry.members);
+    const problem = memberListProblem(entry.members)
     if (problem !== null) {
-      throw invalidWorksetsFileError(`workset '${name}': ${problem}`, options);
+      throw invalidWorksetsFileError(`workset '${name}': ${problem}`, options)
     }
   }
 
-  return result.data;
+  return result.data
 }
 
-export function serializeWorksetsState(
-  state: WorksetsState,
-  options: WorksetPathOptions = {}
-): string {
-  const result = WorksetsStateSchema.safeParse(state);
+export function serializeWorksetsState(state: WorksetsState, options: WorksetPathOptions = {}): string {
+  const result = WorksetsStateSchema.safeParse(state)
   if (!result.success) {
-    throw invalidWorksetsFileError(formatZodIssues(result.error), options);
+    throw invalidWorksetsFileError(formatZodIssues(result.error), options)
   }
 
   // The strict schema already guarantees the entry shape; the sort is
   // the only real work here.
   return stringifyYaml({
     version: 1,
-    worksets: Object.fromEntries(
-      Object.entries(result.data.worksets).sort(([a], [b]) =>
-        a.localeCompare(b)
-      )
-    ),
-  });
+    worksets: Object.fromEntries(Object.entries(result.data.worksets).sort(([a], [b]) => a.localeCompare(b))),
+  })
 }
 
 /** Absent file reads as the empty state; a corrupt file throws. */
-export async function readWorksetsState(
-  options: WorksetPathOptions = {}
-): Promise<WorksetsState> {
-  const filePath = getWorksetsFilePath(options);
+export async function readWorksetsState(options: WorksetPathOptions = {}): Promise<WorksetsState> {
+  const filePath = getWorksetsFilePath(options)
 
   if (!(await pathIsFile(filePath))) {
-    return { version: 1, worksets: {} };
+    return { version: 1, worksets: {} }
   }
 
-  return parseWorksetsState(await fs.readFile(filePath, 'utf-8'), options);
+  return parseWorksetsState(await fs.readFile(filePath, "utf-8"), options)
 }
 
 const worksetsLockError = makeLockErrorFactory({
-  createSubject: 'the worksets lock file',
-  busyMessage: 'The worksets file is busy.',
-  code: 'workset_file_busy',
-  target: 'workset.file',
-});
+  createSubject: "the worksets lock file",
+  busyMessage: "The worksets file is busy.",
+  code: "workset_file_busy",
+  target: "workset.file",
+})
 
-export async function updateWorksetsState(
-  updater: (state: WorksetsState) => WorksetsState | Promise<WorksetsState>,
-  options: WorksetPathOptions = {}
-): Promise<WorksetsState> {
+export async function updateWorksetsState(updater: (state: WorksetsState) => WorksetsState | Promise<WorksetsState>, options: WorksetPathOptions = {}): Promise<WorksetsState> {
   return withWorksetsLock(async (state) => {
-    const next = await updater(state);
-    await writeFileAtomically(
-      getWorksetsFilePath(options),
-      serializeWorksetsState(next, options)
-    );
-    return next;
-  }, options);
+    const next = await updater(state)
+    await writeFileAtomically(getWorksetsFilePath(options), serializeWorksetsState(next, options))
+    return next
+  }, options)
 }
 
 /**
@@ -259,56 +207,34 @@ export async function updateWorksetsState(
  * `open` uses this to read the state and regenerate the derived
  * .code-workspace coherently; the lock is released before any spawn.
  */
-export async function withWorksetsLock<T>(
-  fn: (state: WorksetsState) => T | Promise<T>,
-  options: WorksetPathOptions = {}
-): Promise<T> {
-  const lockPath = `${getWorksetsFilePath(options)}.lock`;
+export async function withWorksetsLock<T>(fn: (state: WorksetsState) => T | Promise<T>, options: WorksetPathOptions = {}): Promise<T> {
+  const lockPath = `${getWorksetsFilePath(options)}.lock`
   const lock = await acquireFileLock({
     lockPath,
     errorFor: worksetsLockError,
-  });
+  })
 
   try {
-    return await fn(await readWorksetsState(options));
+    return await fn(await readWorksetsState(options))
   } finally {
-    await releaseFileLock(lock, lockPath);
+    await releaseFileLock(lock, lockPath)
   }
 }
 
-export function worksetNotFoundError(
-  name: string,
-  state: WorksetsState
-): StoreError {
-  const savedNames = Object.keys(state.worksets).sort((a, b) =>
-    a.localeCompare(b)
-  );
-  return new StoreError(
-    `Workset '${name}' is not saved on this machine.`,
-    'workset_not_found',
-    {
-      target: 'workset.name',
-      fix:
-        savedNames.length > 0
-          ? `Saved worksets: ${savedNames.join(', ')}. See them with: openspec workset list`
-          : `Create it first: openspec workset create ${name}`,
-    }
-  );
+export function worksetNotFoundError(name: string, state: WorksetsState): StoreError {
+  const savedNames = Object.keys(state.worksets).sort((a, b) => a.localeCompare(b))
+  return new StoreError(`Workset '${name}' is not saved on this machine.`, "workset_not_found", {
+    target: "workset.name",
+    fix: savedNames.length > 0 ? `Saved worksets: ${savedNames.join(", ")}. See them with: openspec workset list` : `Create it first: openspec workset create ${name}`,
+  })
 }
 
-export function withWorkset(
-  state: WorksetsState,
-  workset: Workset
-): WorksetsState {
+export function withWorkset(state: WorksetsState, workset: Workset): WorksetsState {
   if (Object.prototype.hasOwnProperty.call(state.worksets, workset.name)) {
-    throw new StoreError(
-      `Workset '${workset.name}' already exists.`,
-      'workset_exists',
-      {
-        target: 'workset.name',
-        fix: `Choose another name, or remove it first: openspec workset remove ${workset.name}`,
-      }
-    );
+    throw new StoreError(`Workset '${workset.name}' already exists.`, "workset_exists", {
+      target: "workset.name",
+      fix: `Choose another name, or remove it first: openspec workset remove ${workset.name}`,
+    })
   }
 
   return {
@@ -320,20 +246,17 @@ export function withWorkset(
         members: workset.members,
       },
     },
-  };
+  }
 }
 
-export function withoutWorkset(
-  state: WorksetsState,
-  name: string
-): WorksetsState {
+export function withoutWorkset(state: WorksetsState, name: string): WorksetsState {
   if (!Object.prototype.hasOwnProperty.call(state.worksets, name)) {
-    throw worksetNotFoundError(name, state);
+    throw worksetNotFoundError(name, state)
   }
 
-  const remaining = { ...state.worksets };
-  delete remaining[name];
-  return { version: 1, worksets: remaining };
+  const remaining = { ...state.worksets }
+  delete remaining[name]
+  return { version: 1, worksets: remaining }
 }
 
 /**
@@ -342,42 +265,33 @@ export function withoutWorkset(
  * failed write must not have already destroyed the artifact); a
  * never-opened workset has no file - ENOENT is fine.
  */
-export async function removeWorkset(
-  name: string,
-  options: WorksetPathOptions = {}
-): Promise<void> {
+export async function removeWorkset(name: string, options: WorksetPathOptions = {}): Promise<void> {
   await withWorksetsLock(async (state) => {
-    const next = withoutWorkset(state, name);
-    await writeFileAtomically(
-      getWorksetsFilePath(options),
-      serializeWorksetsState(next, options)
-    );
-    await fs.rm(getWorksetCodeWorkspacePath(name, options), { force: true });
-  }, options);
+    const next = withoutWorkset(state, name)
+    await writeFileAtomically(getWorksetsFilePath(options), serializeWorksetsState(next, options))
+    await fs.rm(getWorksetCodeWorkspacePath(name, options), { force: true })
+  }, options)
 }
 
-function toWorkset(
-  name: string,
-  entry: WorksetsState['worksets'][string]
-): Workset {
+function toWorkset(name: string, entry: WorksetsState["worksets"][string]): Workset {
   return {
     name,
     ...(entry.tool !== undefined ? { tool: entry.tool } : {}),
     members: entry.members,
-  };
+  }
 }
 
 export function listWorksets(state: WorksetsState): Workset[] {
   return Object.entries(state.worksets)
     .map(([name, entry]) => toWorkset(name, entry))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 export function getWorkset(state: WorksetsState, name: string): Workset | null {
   if (!Object.prototype.hasOwnProperty.call(state.worksets, name)) {
-    return null;
+    return null
   }
-  return toWorkset(name, state.worksets[name]);
+  return toWorkset(name, state.worksets[name])
 }
 
 /**
@@ -385,9 +299,7 @@ export function getWorkset(state: WorksetsState, name: string): Workset | null {
  * their saved names, absolute paths, two-space JSON, trailing newline
  * (the working-set builder's conventions).
  */
-export function buildWorksetCodeWorkspaceJson(
-  members: WorksetMember[]
-): string {
+export function buildWorksetCodeWorkspaceJson(members: WorksetMember[]): string {
   return (
     JSON.stringify(
       {
@@ -397,7 +309,7 @@ export function buildWorksetCodeWorkspaceJson(
         })),
       },
       null,
-      2
-    ) + '\n'
-  );
+      2,
+    ) + "\n"
+  )
 }

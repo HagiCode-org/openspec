@@ -4,9 +4,9 @@
  * Formats commands for Antigravity following its frontmatter specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * Antigravity adapter for command generation.
@@ -14,10 +14,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Frontmatter: description
  */
 export const antigravityAdapter: ToolCommandAdapter = {
-  toolId: 'antigravity',
+  toolId: "antigravity",
 
   getFilePath(commandId: string): string {
-    return path.join('.agents', 'workflows', `opsx-${commandId}.md`);
+    return path.join(".agents", "workflows", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -26,6 +26,6 @@ description: ${escapeYamlValue(content.description)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

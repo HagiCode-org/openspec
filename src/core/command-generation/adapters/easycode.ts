@@ -5,9 +5,9 @@
  * https://github.com/OrionStarAI/EasyCode
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeTomlBasicString, escapeTomlMultilineBasicString } from '../toml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeTomlBasicString, escapeTomlMultilineBasicString } from "../toml.js"
 
 /**
  * EasyCode adapter for command generation.
@@ -18,15 +18,15 @@ import { escapeTomlBasicString, escapeTomlMultilineBasicString } from '../toml.j
  *   prompt = """<multiline-string>"""       multiline, backslash/triple-quote-safe
  */
 export const easycodeAdapter: ToolCommandAdapter = {
-  toolId: 'easycode',
+  toolId: "easycode",
 
   getFilePath(commandId: string): string {
-    return path.join('.easycode', 'commands', 'opsx', `${commandId}.toml`);
+    return path.join(".easycode", "commands", "opsx", `${commandId}.toml`)
   },
 
   formatFile(content: CommandContent): string {
-    const safeDesc = escapeTomlBasicString(content.description);
-    const safeBody = escapeTomlMultilineBasicString(content.body);
-    return `description = "${safeDesc}"\n\nprompt = """\n${safeBody}\n"""\n`;
+    const safeDesc = escapeTomlBasicString(content.description)
+    const safeBody = escapeTomlMultilineBasicString(content.body)
+    return `description = "${safeDesc}"\n\nprompt = """\n${safeBody}\n"""\n`
   },
-};
+}

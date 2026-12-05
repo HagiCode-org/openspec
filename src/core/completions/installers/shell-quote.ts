@@ -8,5 +8,5 @@
  * the quote around any literal apostrophe.
  */
 export function shellSingleQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
+  return `'${value.replace(/'/g, `'\\''`)}'`
 }

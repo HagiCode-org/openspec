@@ -1,16 +1,16 @@
-import { createInterface } from 'node:readline';
-import type { Readable, Writable } from 'node:stream';
+import { createInterface } from "node:readline"
+import type { Readable, Writable } from "node:stream"
 
 export type InteractiveOptions = {
   /**
    * Explicit "disable prompts" flag passed by internal callers.
    */
-  noInteractive?: boolean;
+  noInteractive?: boolean
   /**
    * Commander-style negated option: `--no-interactive` sets this to false.
    */
-  interactive?: boolean;
-};
+  interactive?: boolean
+}
 
 /**
  * Resolves whether non-interactive mode is requested.
@@ -18,16 +18,16 @@ export type InteractiveOptions = {
  * Use this helper instead of manually checking options.noInteractive to avoid bugs.
  */
 export function resolveNoInteractive(value?: boolean | InteractiveOptions): boolean {
-  if (typeof value === 'boolean') return value;
-  return value?.noInteractive === true || value?.interactive === false;
+  if (typeof value === "boolean") return value
+  return value?.noInteractive === true || value?.interactive === false
 }
 
 export function isInteractive(value?: boolean | InteractiveOptions): boolean {
-  if (resolveNoInteractive(value)) return false;
-  if (process.env.OPEN_SPEC_INTERACTIVE === '0') return false;
+  if (resolveNoInteractive(value)) return false
+  if (process.env.OPEN_SPEC_INTERACTIVE === "0") return false
   // Respect the standard CI environment variable (set by GitHub Actions, GitLab CI, Travis, etc.)
-  if ('CI' in process.env) return false;
-  return !!process.stdin.isTTY;
+  if ("CI" in process.env) return false
+  return !!process.stdin.isTTY
 }
 
 /**
@@ -57,22 +57,18 @@ export function isInteractive(value?: boolean | InteractiveOptions): boolean {
  * the same way the prompt was selected — otherwise it would leak the raw
  * `ExitPromptError` instead of the `--yes` guidance.
  */
-export function isNonInteractivePromptError(
-  error: unknown,
-  value?: boolean | InteractiveOptions
-): boolean {
-  if (!(error instanceof Error)) return false;
-  const failedPrompt =
-    error.name === 'ExitPromptError' || error.message.includes('force closed the prompt');
-  if (!failedPrompt) return false;
-  if (error.message.includes('SIGINT')) return false;
-  return !isInteractive(value) || !process.stdout.isTTY;
+export function isNonInteractivePromptError(error: unknown, value?: boolean | InteractiveOptions): boolean {
+  if (!(error instanceof Error)) return false
+  const failedPrompt = error.name === "ExitPromptError" || error.message.includes("force closed the prompt")
+  if (!failedPrompt) return false
+  if (error.message.includes("SIGINT")) return false
+  return !isInteractive(value) || !process.stdout.isTTY
 }
 
 export type ConfirmPrompt = {
-  message: string;
-  default: boolean;
-};
+  message: string
+  default: boolean
+}
 
 /**
  * Ask a yes/no question. A real terminal gets @inquirer's rich prompt;
@@ -89,91 +85,82 @@ export type ConfirmPrompt = {
  * `io` overrides the streams; it exists for tests and mirrors @inquirer's own
  * `{ input, output }` context. Production callers pass only the prompt.
  */
-export async function confirmPrompt(
-  prompt: ConfirmPrompt,
-  io: { input?: Readable; output?: Writable } = {}
-): Promise<boolean> {
-  const input = io.input ?? process.stdin;
-  const output = io.output ?? process.stdout;
-  const isTerminal =
-    Boolean((input as { isTTY?: boolean }).isTTY) &&
-    Boolean((output as { isTTY?: boolean }).isTTY);
+export async function confirmPrompt(prompt: ConfirmPrompt, io: { input?: Readable; output?: Writable } = {}): Promise<boolean> {
+  const input = io.input ?? process.stdin
+  const output = io.output ?? process.stdout
+  const isTerminal = Boolean((input as { isTTY?: boolean }).isTTY) && Boolean((output as { isTTY?: boolean }).isTTY)
   if (isTerminal) {
-    const { confirm } = await import('@inquirer/prompts');
-    return confirm(prompt);
+    const { confirm } = await import("@inquirer/prompts")
+    return confirm(prompt)
   }
-  return readYesNo(prompt, input, output);
+  return readYesNo(prompt, input, output)
 }
 
-function readYesNo(
-  prompt: ConfirmPrompt,
-  input: Readable,
-  output: Writable
-): Promise<boolean> {
+function readYesNo(prompt: ConfirmPrompt, input: Readable, output: Writable): Promise<boolean> {
   return new Promise((resolve, reject) => {
-    let settled = false;
+    let settled = false
     // Detach the input-stream error listener on settle: `input` is the
     // long-lived process.stdin, so a leftover listener would accumulate across
     // archive's successive prompts and swallow a later, unrelated stdin error.
     const cleanup = () => {
-      input.removeListener('error', onError);
-    };
+      input.removeListener("error", onError)
+    }
     const blockOnNoAnswer = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
+      if (settled) return
+      settled = true
+      cleanup()
       // No line could be read (stdin closed / EOF). Mirror @inquirer's failure
       // so callers that classify it — isNonInteractivePromptError, the #1479
       // "rerun with --yes" guidance — keep working unchanged.
-      const error = new Error('User force closed the prompt');
-      error.name = 'ExitPromptError';
-      reject(error);
-    };
+      const error = new Error("User force closed the prompt")
+      error.name = "ExitPromptError"
+      reject(error)
+    }
     // A stdin error surfaces on the interface (readline forwards input-stream
     // errors since Node 16). Without a handler the promise would hang and the
     // 'error' would go unhandled; settle it with the real fault instead.
     const onError = (err: unknown) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      rl.close();
-      reject(err instanceof Error ? err : new Error(String(err)));
-    };
+      if (settled) return
+      settled = true
+      cleanup()
+      rl.close()
+      reject(err instanceof Error ? err : new Error(String(err)))
+    }
     // An earlier prompt may have already drained stdin (only one piped answer
     // was ever supported). A fresh readline over an ended stream never emits
     // 'close', so guard here rather than hang and exit as a no-op.
     if (input.readableEnded) {
-      blockOnNoAnswer();
-      return;
+      blockOnNoAnswer()
+      return
     }
-    output.write(`${prompt.message} ${prompt.default ? '(Y/n)' : '(y/N)'} `);
+    output.write(`${prompt.message} ${prompt.default ? "(Y/n)" : "(y/N)"} `)
     // terminal:false guarantees readline never emits its own line-editing
     // escapes — an escape-free read is the whole point here.
-    const rl = createInterface({ input, terminal: false });
-    input.once('error', onError);
-    rl.once('error', onError);
-    rl.once('line', (line) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      rl.close();
-      output.write('\n');
+    const rl = createInterface({ input, terminal: false })
+    input.once("error", onError)
+    rl.once("error", onError)
+    rl.once("line", (line) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      rl.close()
+      output.write("\n")
       // Mirror @inquirer/confirm's parser (prefix match on y/yes and n/no,
       // otherwise the default) so a piped answer resolves identically to the
       // interactive prompt it replaces.
-      const answer = line.trim();
+      const answer = line.trim()
       if (/^(y|yes)/i.test(answer)) {
-        resolve(true);
+        resolve(true)
       } else if (/^(n|no)/i.test(answer)) {
-        resolve(false);
+        resolve(false)
       } else {
-        resolve(prompt.default);
+        resolve(prompt.default)
       }
-    });
-    rl.once('close', () => {
-      blockOnNoAnswer();
-    });
-  });
+    })
+    rl.once("close", () => {
+      blockOnNoAnswer()
+    })
+  })
 }
 
 /**
@@ -187,11 +174,9 @@ function readYesNo(
  * be drawn in zero columns anyway, so refuse the spinner and let the caller fall
  * back to its plain output.
  */
-export function canRenderSpinner(
-  stream: { isTTY?: boolean; columns?: number } = process.stderr
-): boolean {
+export function canRenderSpinner(stream: { isTTY?: boolean; columns?: number } = process.stderr): boolean {
   // A non-TTY stream never enters the clear loop: ora disables itself and
   // prints one plain line instead.
-  if (!stream.isTTY) return true;
-  return (stream.columns ?? 0) > 0;
+  if (!stream.isTTY) return true
+  return (stream.columns ?? 0) > 0
 }

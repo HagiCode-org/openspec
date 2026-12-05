@@ -32,85 +32,79 @@
  *   pnpm build && pnpm regen:parity-hashes && pnpm vitest run test/core/templates/skill-templates-parity.test.ts
  */
 
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createHash } from "node:crypto"
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
-import { rewriteParityHashes, stableStringify } from './parity-hash-shared.mjs';
+import { rewriteParityHashes, stableStringify } from "./parity-hash-shared.mjs"
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const distUrl = (p) => pathToFileURL(join(repoRoot, 'dist', p)).href;
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
+const distUrl = (p) => pathToFileURL(join(repoRoot, "dist", p)).href
 
 /** Newest mtime under a directory, or -1 if it does not exist. */
 function newestMtime(dir) {
-  let newest = -1;
-  let entries;
+  let newest = -1
+  let entries
   try {
-    entries = readdirSync(dir, { withFileTypes: true });
+    entries = readdirSync(dir, { withFileTypes: true })
   } catch {
-    return newest;
+    return newest
   }
   for (const entry of entries) {
-    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
-    const full = join(dir, entry.name);
-    const mtime = entry.isDirectory() ? newestMtime(full) : statSync(full).mtimeMs;
-    if (mtime > newest) newest = mtime;
+    if (entry.name === "node_modules" || entry.name.startsWith(".")) continue
+    const full = join(dir, entry.name)
+    const mtime = entry.isDirectory() ? newestMtime(full) : statSync(full).mtimeMs
+    if (mtime > newest) newest = mtime
   }
-  return newest;
+  return newest
 }
 
 // Hashes are computed from dist/, but the parity test recomputes them from
 // src/. Regenerating against a stale build therefore writes hashes the test
 // then rejects, after reporting "nothing to update" - a false all-clear on the
 // most common mistake there is, forgetting to build. Refuse to guess.
-const srcMtime = newestMtime(join(repoRoot, 'src'));
-const distMtime = newestMtime(join(repoRoot, 'dist'));
+const srcMtime = newestMtime(join(repoRoot, "src"))
+const distMtime = newestMtime(join(repoRoot, "dist"))
 if (distMtime < 0) {
-  throw new Error('dist/ is missing. Run `pnpm build` first - hashes are computed from the build.');
+  throw new Error("dist/ is missing. Run `pnpm build` first - hashes are computed from the build.")
 }
 if (srcMtime > distMtime) {
-  throw new Error(
-    'dist/ is older than src/, so the hashes would be computed from a stale build\n' +
-      'and the parity test - which reads src/ - would reject them. Run `pnpm build` first.'
-  );
+  throw new Error("dist/ is older than src/, so the hashes would be computed from a stale build\n" + "and the parity test - which reads src/ - would reject them. Run `pnpm build` first.")
 }
 
-const templates = await import(distUrl('core/templates/skill-templates.js'));
-const { getSkillTemplates, generateSkillFiles } = await import(
-  distUrl('core/shared/skill-generation.js')
-);
+const templates = await import(distUrl("core/templates/skill-templates.js"))
+const { getSkillTemplates, generateSkillFiles } = await import(distUrl("core/shared/skill-generation.js"))
 
-const TEST_FILE = join(repoRoot, 'test/core/templates/skill-templates-parity.test.ts');
+const TEST_FILE = join(repoRoot, "test/core/templates/skill-templates-parity.test.ts")
 
-const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+const sha256 = (value) => createHash("sha256").update(value).digest("hex")
 
 // The generated-content hashes are keyed by skill directory. Read that mapping
 // from the same production helper the skills.sh generator uses, so a new
 // workflow never needs a second list kept in sync here.
-const PARITY_BASELINE = 'PARITY-BASELINE';
+const PARITY_BASELINE = "PARITY-BASELINE"
 const contentByDir = new Map(
   getSkillTemplates().map(({ dirName, template }) => [
     dirName,
     // SKILL.md records a digest of the skill's references, so this covers them too.
-    sha256(generateSkillFiles(template, PARITY_BASELINE).get('SKILL.md')),
-  ])
-);
+    sha256(generateSkillFiles(template, PARITY_BASELINE).get("SKILL.md")),
+  ]),
+)
 
-const { source, moved } = rewriteParityHashes(readFileSync(TEST_FILE, 'utf-8'), {
-  resolveFunctionHash: (name) =>
-    typeof templates[name] === 'function' ? sha256(stableStringify(templates[name]())) : undefined,
+const { source, moved } = rewriteParityHashes(readFileSync(TEST_FILE, "utf-8"), {
+  resolveFunctionHash: (name) => (typeof templates[name] === "function" ? sha256(stableStringify(templates[name]())) : undefined),
   resolveContentHash: (dirName) => contentByDir.get(dirName),
   knownContentKeys: contentByDir.keys(),
   sourceLabel: TEST_FILE,
-});
+})
 
-writeFileSync(TEST_FILE, source);
+writeFileSync(TEST_FILE, source)
 
 if (moved.length === 0) {
-  console.log('Parity hashes already match the build - nothing to update.');
+  console.log("Parity hashes already match the build - nothing to update.")
 } else {
-  console.log(`Updated ${moved.length} parity hash(es):`);
-  for (const name of moved) console.log(`  ${name}`);
+  console.log(`Updated ${moved.length} parity hash(es):`)
+  for (const name of moved) console.log(`  ${name}`)
 }
-console.log('\nNow run: pnpm vitest run test/core/templates/skill-templates-parity.test.ts');
+console.log("\nNow run: pnpm vitest run test/core/templates/skill-templates-parity.test.ts")

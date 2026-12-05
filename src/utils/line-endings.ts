@@ -8,7 +8,7 @@
  * real change in the diff.
  */
 
-export type LineEnding = '\n' | '\r\n';
+export type LineEnding = "\n" | "\r\n"
 
 /**
  * The dominant line ending in `content`, or undefined when it holds no line
@@ -19,12 +19,12 @@ export type LineEnding = '\n' | '\r\n';
  * settling the whole file on one ending is what keeps later diffs small.
  */
 export function detectLineEnding(content: string): LineEnding | undefined {
-  const crlf = content.match(/\r\n/g)?.length ?? 0;
+  const crlf = content.match(/\r\n/g)?.length ?? 0
   // Count LFs not preceded by CR, so CRLF is never also counted as LF.
-  const lf = content.match(/(?<!\r)\n/g)?.length ?? 0;
+  const lf = content.match(/(?<!\r)\n/g)?.length ?? 0
 
-  if (crlf === 0 && lf === 0) return undefined;
-  return crlf >= lf ? '\r\n' : '\n';
+  if (crlf === 0 && lf === 0) return undefined
+  return crlf >= lf ? "\r\n" : "\n"
 }
 
 /**
@@ -34,8 +34,8 @@ export function detectLineEnding(content: string): LineEnding | undefined {
  * content that already contained CRLF.
  */
 export function applyLineEnding(content: string, ending: LineEnding): string {
-  const normalized = content.replace(/\r\n/g, '\n');
-  return ending === '\n' ? normalized : normalized.replace(/\n/g, '\r\n');
+  const normalized = content.replace(/\r\n/g, "\n")
+  return ending === "\n" ? normalized : normalized.replace(/\n/g, "\r\n")
 }
 
 /**
@@ -45,6 +45,6 @@ export function applyLineEnding(content: string, ending: LineEnding): string {
  * the portable default this project writes new files with.
  */
 export function matchLineEnding(content: string, original: string): string {
-  const ending = detectLineEnding(original);
-  return ending === undefined ? content : applyLineEnding(content, ending);
+  const ending = detectLineEnding(original)
+  return ending === undefined ? content : applyLineEnding(content, ending)
 }

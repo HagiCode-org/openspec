@@ -17,17 +17,13 @@
  */
 
 // Types
-export type {
-  CommandContent,
-  ToolCommandAdapter,
-  GeneratedCommand,
-} from './types.js';
+export type { CommandContent, ToolCommandAdapter, GeneratedCommand } from "./types.js"
 
 // Registry
-export { CommandAdapterRegistry } from './registry.js';
+export { CommandAdapterRegistry } from "./registry.js"
 
 // Generator functions
-export { generateCommand, generateCommands } from './generator.js';
+export { generateCommand, generateCommands } from "./generator.js"
 
 // Adapters (for direct access if needed)
-export { claudeAdapter, cursorAdapter, devinAdapter } from './adapters/index.js';
+export { claudeAdapter, cursorAdapter, devinAdapter } from "./adapters/index.js"

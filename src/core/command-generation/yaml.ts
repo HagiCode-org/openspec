@@ -28,16 +28,13 @@
  */
 export function escapeYamlValue(value: string): string {
   const escaped = value
-    .replace(/\\/g, '\\\\')
+    .replace(/\\/g, "\\\\")
     .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n')
-    .replace(/\r/g, '\\r')
+    .replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r")
     // Remaining non-printables have no dedicated escape; emit them as \xHH.
-    .replace(
-      /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g,
-      (char) => `\\x${char.charCodeAt(0).toString(16).padStart(2, '0')}`
-    );
-  return `"${escaped}"`;
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, (char) => `\\x${char.charCodeAt(0).toString(16).padStart(2, "0")}`)
+  return `"${escaped}"`
 }
 
 /**
@@ -47,6 +44,6 @@ export function escapeYamlValue(value: string): string {
  * @returns Formatted YAML array string, e.g. '[tag1, tag2]'.
  */
 export function formatTagsArray(tags: string[]): string {
-  const escapedTags = tags.map((tag) => escapeYamlValue(tag));
-  return `[${escapedTags.join(', ')}]`;
+  const escapedTags = tags.map((tag) => escapeYamlValue(tag))
+  return `[${escapedTags.join(", ")}]`
 }

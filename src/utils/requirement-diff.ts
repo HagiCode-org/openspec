@@ -1,21 +1,17 @@
-import { formatPatch, OMIT_HEADERS, structuredPatch } from 'diff';
-import {
-  extractRequirementsSection,
-  foldRequirementName,
-  normalizeRequirementName,
-} from '../core/parsers/requirement-blocks.js';
+import { formatPatch, OMIT_HEADERS, structuredPatch } from "diff"
+import { extractRequirementsSection, foldRequirementName, normalizeRequirementName } from "../core/parsers/requirement-blocks.js"
 
 /** A main-spec requirement block, and how its header matched the delta's. */
 export interface MatchedRequirementBlock {
-  raw: string;
+  raw: string
   /** The header name as the main spec spells it. */
-  name: string;
+  name: string
   /**
    * False when the two headers differ only in case or interior spacing. Archive
    * matches names exactly, so an inexact match is a real problem to report even
    * though the diff below it is still the one the author meant.
    */
-  exact: boolean;
+  exact: boolean
 }
 
 /**
@@ -28,26 +24,23 @@ export interface MatchedRequirementBlock {
  *
  * Returns null if no requirement header matches either way.
  */
-export function extractRequirementBlock(
-  specContent: string,
-  requirementName: string
-): MatchedRequirementBlock | null {
-  const parts = extractRequirementsSection(specContent);
-  const targetName = normalizeRequirementName(requirementName);
-  const foldedTarget = foldRequirementName(targetName);
-  let folded: MatchedRequirementBlock | null = null;
+export function extractRequirementBlock(specContent: string, requirementName: string): MatchedRequirementBlock | null {
+  const parts = extractRequirementsSection(specContent)
+  const targetName = normalizeRequirementName(requirementName)
+  const foldedTarget = foldRequirementName(targetName)
+  let folded: MatchedRequirementBlock | null = null
 
   for (const block of parts.bodyBlocks) {
-    const name = normalizeRequirementName(block.name);
+    const name = normalizeRequirementName(block.name)
     if (name === targetName) {
-      return { raw: block.raw, name, exact: true };
+      return { raw: block.raw, name, exact: true }
     }
     if (!folded && foldRequirementName(name) === foldedTarget) {
-      folded = { raw: block.raw, name, exact: false };
+      folded = { raw: block.raw, name, exact: false }
     }
   }
 
-  return folded;
+  return folded
 }
 
 /**
@@ -59,15 +52,15 @@ export function extractRequirementBlock(
  * synthetic file headers, since the caller provides its own labeling.
  */
 export function diffRequirementBlock(baseBlock: string | null, deltaBlock: string, label: string): string {
-  const base = ensureTrailingNewline(baseBlock ?? '');
-  const delta = ensureTrailingNewline(deltaBlock);
-  const patch = structuredPatch(label, label, base, delta);
+  const base = ensureTrailingNewline(baseBlock ?? "")
+  const delta = ensureTrailingNewline(deltaBlock)
+  const patch = structuredPatch(label, label, base, delta)
 
-  return formatPatch(patch, OMIT_HEADERS).trimEnd();
+  return formatPatch(patch, OMIT_HEADERS).trimEnd()
 }
 
 function ensureTrailingNewline(s: string): string {
-  return s.endsWith('\n') ? s : s + '\n';
+  return s.endsWith("\n") ? s : s + "\n"
 }
 
 /**
@@ -76,12 +69,12 @@ function ensureTrailingNewline(s: string): string {
  * A. That is the block a later MODIFIED C replaces.
  */
 export function buildRenameMap(renames: Array<{ from: string; to: string }>): Map<string, string> {
-  const map = new Map<string, string>();
+  const map = new Map<string, string>()
   for (const r of renames) {
-    const from = foldRequirementName(r.from);
-    const original = map.get(from) ?? normalizeRequirementName(r.from);
-    map.delete(from);
-    map.set(foldRequirementName(r.to), original);
+    const from = foldRequirementName(r.from)
+    const original = map.get(from) ?? normalizeRequirementName(r.from)
+    map.delete(from)
+    map.set(foldRequirementName(r.to), original)
   }
-  return map;
+  return map
 }

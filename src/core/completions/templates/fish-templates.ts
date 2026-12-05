@@ -115,7 +115,7 @@ function __fish_openspec_positional_index
     end
     test $skip -eq 0; or return 1
     test $count -eq (math $target + $depth)
-end`;
+end`
 
 export const FISH_DYNAMIC_HELPERS = `# Dynamic completion helpers
 
@@ -140,4 +140,4 @@ function __fish_openspec_schemas
     openspec __complete schemas 2>/dev/null | while read -l id desc
         printf '%s\\t%s\\n' "$id" "$desc"
     end
-end`;
+end`

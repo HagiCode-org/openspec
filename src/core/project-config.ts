@@ -1,22 +1,22 @@
-import { existsSync, readFileSync, statSync } from 'fs';
-import path from 'path';
-import { isMap, isScalar, isSeq, parseDocument, type Document, type Pair } from 'yaml';
-import { z } from 'zod';
+import { existsSync, readFileSync, statSync } from "fs"
+import path from "path"
+import { isMap, isScalar, isSeq, parseDocument, type Document, type Pair } from "yaml"
+import { z } from "zod"
 
-import { getStoreMetadataPath } from './store/foundation.js';
+import { getStoreMetadataPath } from "./store/foundation.js"
 
-export const OPERATION_IDS = ['apply', 'archive'] as const;
-export type OperationId = (typeof OPERATION_IDS)[number];
+export const OPERATION_IDS = ["apply", "archive"] as const
+export type OperationId = (typeof OPERATION_IDS)[number]
 
 export interface OperationConfig {
-  guidance?: string[];
+  guidance?: string[]
 }
 
-export type OperationsConfig = Partial<Record<OperationId, OperationConfig>>;
+export type OperationsConfig = Partial<Record<OperationId, OperationConfig>>
 
 const OperationConfigSchema = z.object({
   guidance: z.array(z.string()).optional(),
-});
+})
 
 /**
  * Zod schema for project configuration.
@@ -33,26 +33,20 @@ const OperationConfigSchema = z.object({
  */
 export const ProjectConfigSchema = z.object({
   // Required: which schema to use (e.g., "spec-driven", or project-local schema name)
-  schema: z
-    .string()
-    .min(1)
-    .describe('The workflow schema to use (e.g., "spec-driven")'),
+  schema: z.string().min(1).describe('The workflow schema to use (e.g., "spec-driven")'),
 
   // Optional: project context (injected into all artifact instructions)
   // Max size: 50KB (enforced during parsing)
-  context: z
-    .string()
-    .optional()
-    .describe('Project context injected into all artifact instructions'),
+  context: z.string().optional().describe("Project context injected into all artifact instructions"),
 
   // Optional: per-artifact rules (additive to schema's built-in guidance)
   rules: z
     .record(
       z.string(), // artifact ID
-      z.array(z.string()) // list of rules
+      z.array(z.string()), // list of rules
     )
     .optional()
-    .describe('Per-artifact rules, keyed by artifact ID'),
+    .describe("Per-artifact rules, keyed by artifact ID"),
 
   // Optional: per-operation advisory guidance, kept separate from artifact rules.
   operations: z
@@ -61,7 +55,7 @@ export const ProjectConfigSchema = z.object({
       archive: OperationConfigSchema.optional(),
     })
     .optional()
-    .describe('Per-operation advisory guidance'),
+    .describe("Per-operation advisory guidance"),
 
   // Note: the `references` field (id strings or {id, remote} maps) is
   // deliberately absent here — readProjectConfig parses and normalizes
@@ -71,10 +65,7 @@ export const ProjectConfigSchema = z.object({
   // Optional: the declared default store. Only consulted by root
   // resolution when this openspec/ directory is config-only (no specs/
   // or changes/); a fallback, never an override.
-  store: z
-    .string()
-    .optional()
-    .describe('Store id used as the OpenSpec root when no local planning shape exists'),
+  store: z.string().optional().describe("Store id used as the OpenSpec root when no local planning shape exists"),
 
   // Optional: GitHub Copilot integration preferences. `cloudAgent` is the
   // opt-in for generating the Copilot cloud coding-agent files (a GitHub
@@ -84,110 +75,91 @@ export const ProjectConfigSchema = z.object({
       cloudAgent: z.boolean().optional(),
     })
     .optional()
-    .describe('GitHub Copilot integration preferences'),
+    .describe("GitHub Copilot integration preferences"),
 
   // Optional: `project` records that the team chose to keep OpenSpec's skills
   // in this repository, so `openspec update` stops offering the move to the
   // skills installed on each machine.
-  skillsScope: z
-    .enum(['project', 'global'])
-    .optional()
-    .describe('Where this project keeps its OpenSpec skills'),
-});
+  skillsScope: z.enum(["project", "global"]).optional().describe("Where this project keeps its OpenSpec skills"),
+})
 
 /** Normalized in-memory shape of a referenced store declaration. */
 export interface DeclarationEntry {
-  id: string;
+  id: string
   /** Clone source rendered into onboarding fixes. */
-  remote?: string;
+  remote?: string
 }
 
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema> & {
-  references?: DeclarationEntry[];
-};
-
-export interface OperationInputs {
-  context?: string;
-  operationGuidance?: string[];
+  references?: DeclarationEntry[]
 }
 
-export function loadOperationInputs(
-  projectConfig: ProjectConfig | null,
-  operationId: OperationId
-): OperationInputs {
-  const context =
-    projectConfig?.context !== undefined && projectConfig.context.trim().length > 0
-      ? projectConfig.context
-      : undefined;
-  const guidance = projectConfig?.operations?.[operationId]?.guidance;
-  const operationGuidance = guidance && guidance.length > 0 ? guidance : undefined;
+export interface OperationInputs {
+  context?: string
+  operationGuidance?: string[]
+}
+
+export function loadOperationInputs(projectConfig: ProjectConfig | null, operationId: OperationId): OperationInputs {
+  const context = projectConfig?.context !== undefined && projectConfig.context.trim().length > 0 ? projectConfig.context : undefined
+  const guidance = projectConfig?.operations?.[operationId]?.guidance
+  const operationGuidance = guidance && guidance.length > 0 ? guidance : undefined
 
   return {
     ...(context !== undefined ? { context } : {}),
     ...(operationGuidance !== undefined ? { operationGuidance } : {}),
-  };
+  }
 }
 
 function parseOperations(raw: unknown): OperationsConfig | undefined {
   if (raw === undefined) {
-    return undefined;
+    return undefined
   }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    console.warn(`Invalid 'operations' field in config (must be object)`);
-    return undefined;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    console.warn(`Invalid 'operations' field in config (must be object)`)
+    return undefined
   }
 
-  const supported = new Set<string>(OPERATION_IDS);
-  const operations: OperationsConfig = {};
+  const supported = new Set<string>(OPERATION_IDS)
+  const operations: OperationsConfig = {}
 
   for (const [operationId, value] of Object.entries(raw)) {
     if (!supported.has(operationId)) {
-      console.warn(
-        `Unknown operation ID '${operationId}' in config. Supported operation IDs: ${OPERATION_IDS.join(', ')}`
-      );
-      continue;
+      console.warn(`Unknown operation ID '${operationId}' in config. Supported operation IDs: ${OPERATION_IDS.join(", ")}`)
+      continue
     }
 
-    const typedOperationId = operationId as OperationId;
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      console.warn(
-        `Invalid 'operations.${operationId}' field in config (must be object), ignoring this operation`
-      );
-      continue;
+    const typedOperationId = operationId as OperationId
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      console.warn(`Invalid 'operations.${operationId}' field in config (must be object), ignoring this operation`)
+      continue
     }
 
-    const operation = value as Record<string, unknown>;
-    const unknownFields = Object.keys(operation).filter((field) => field !== 'guidance');
+    const operation = value as Record<string, unknown>
+    const unknownFields = Object.keys(operation).filter((field) => field !== "guidance")
     if (unknownFields.length > 0) {
-      console.warn(
-        `Unknown field(s) in 'operations.${operationId}': ${unknownFields.join(', ')}. Supported fields: guidance`
-      );
+      console.warn(`Unknown field(s) in 'operations.${operationId}': ${unknownFields.join(", ")}. Supported fields: guidance`)
     }
 
     if (operation.guidance === undefined) {
-      continue;
+      continue
     }
 
-    const guidanceResult = z.array(z.string()).safeParse(operation.guidance);
+    const guidanceResult = z.array(z.string()).safeParse(operation.guidance)
     if (!guidanceResult.success) {
-      console.warn(
-        `Guidance for operation '${operationId}' must be an array of strings, ignoring this operation's guidance`
-      );
-      continue;
+      console.warn(`Guidance for operation '${operationId}' must be an array of strings, ignoring this operation's guidance`)
+      continue
     }
 
-    const guidance = guidanceResult.data.filter((entry) => entry.length > 0);
+    const guidance = guidanceResult.data.filter((entry) => entry.length > 0)
     if (guidance.length < guidanceResult.data.length) {
-      console.warn(
-        `Some guidance for operation '${operationId}' are empty strings, ignoring them`
-      );
+      console.warn(`Some guidance for operation '${operationId}' are empty strings, ignoring them`)
     }
     if (guidance.length > 0) {
-      operations[typedOperationId] = { guidance };
+      operations[typedOperationId] = { guidance }
     }
   }
 
-  return Object.keys(operations).length > 0 ? operations : undefined;
+  return Object.keys(operations).length > 0 ? operations : undefined
 }
 
 /**
@@ -200,83 +172,79 @@ function parseOperations(raw: unknown): OperationsConfig | undefined {
  * empty.
  */
 function parseDeclarationList(raw: unknown): DeclarationEntry[] | undefined {
-  const fieldName = 'references';
+  const fieldName = "references"
   if (raw === undefined) {
-    return undefined;
+    return undefined
   }
   if (!Array.isArray(raw)) {
-    console.warn(`Invalid '${fieldName}' field in config (must be an array of store ids)`);
-    return undefined;
+    console.warn(`Invalid '${fieldName}' field in config (must be an array of store ids)`)
+    return undefined
   }
 
-  const byId = new Map<string, DeclarationEntry>();
-  let droppedEntries = false;
-  let droppedRemotes = false;
+  const byId = new Map<string, DeclarationEntry>()
+  let droppedEntries = false
+  let droppedRemotes = false
 
   for (const entry of raw) {
-    let declaration: DeclarationEntry | null = null;
-    if (typeof entry === 'string') {
-      declaration = { id: entry };
-    } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-      const candidate = entry as Record<string, unknown>;
-      if (typeof candidate.id === 'string') {
-        declaration = { id: candidate.id };
-        if (typeof candidate.remote === 'string' && candidate.remote.length > 0) {
-          declaration.remote = candidate.remote;
+    let declaration: DeclarationEntry | null = null
+    if (typeof entry === "string") {
+      declaration = { id: entry }
+    } else if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+      const candidate = entry as Record<string, unknown>
+      if (typeof candidate.id === "string") {
+        declaration = { id: candidate.id }
+        if (typeof candidate.remote === "string" && candidate.remote.length > 0) {
+          declaration.remote = candidate.remote
         } else if (candidate.remote !== undefined) {
-          droppedRemotes = true; // remote dropped, id kept
+          droppedRemotes = true // remote dropped, id kept
         }
       }
     }
 
     if (!declaration) {
-      droppedEntries = true;
-      continue;
+      droppedEntries = true
+      continue
     }
 
-    const existing = byId.get(declaration.id);
+    const existing = byId.get(declaration.id)
     if (!existing) {
-      byId.set(declaration.id, declaration);
+      byId.set(declaration.id, declaration)
     } else if (existing.remote === undefined && declaration.remote !== undefined) {
-      existing.remote = declaration.remote;
+      existing.remote = declaration.remote
     }
   }
 
   if (droppedEntries) {
-    console.warn(`Some '${fieldName}' entries are invalid, ignoring them`);
+    console.warn(`Some '${fieldName}' entries are invalid, ignoring them`)
   }
   if (droppedRemotes) {
-    console.warn(
-      `Some '${fieldName}' remotes are not non-empty strings; the ids are kept without a clone source`
-    );
+    console.warn(`Some '${fieldName}' remotes are not non-empty strings; the ids are kept without a clone source`)
   }
-  return byId.size > 0 ? [...byId.values()] : undefined;
+  return byId.size > 0 ? [...byId.values()] : undefined
 }
 
 /** The top-level `lifecycle` entries of a parsed config, in file order. */
 export function topLevelLifecyclePairs(doc: Document): Pair[] {
   if (!isMap(doc.contents)) {
-    return [];
+    return []
   }
-  return doc.contents.items.filter((pair) => isScalar(pair.key) && pair.key.value === 'lifecycle');
+  return doc.contents.items.filter((pair) => isScalar(pair.key) && pair.key.value === "lifecycle")
 }
 
 function hasDuplicateMapKey(node: unknown): boolean {
   if (isMap(node)) {
-    const seen = new Set<string>();
+    const seen = new Set<string>()
     for (const pair of node.items) {
-      const key = isScalar(pair.key)
-        ? `${typeof pair.key.value}:${String(pair.key.value)}`
-        : String(pair.key);
+      const key = isScalar(pair.key) ? `${typeof pair.key.value}:${String(pair.key.value)}` : String(pair.key)
       if (seen.has(key) || hasDuplicateMapKey(pair.value)) {
-        return true;
+        return true
       }
-      seen.add(key);
+      seen.add(key)
     }
   } else if (isSeq(node)) {
-    return node.items.some((item) => hasDuplicateMapKey(item));
+    return node.items.some((item) => hasDuplicateMapKey(item))
   }
-  return false;
+  return false
 }
 
 /**
@@ -287,22 +255,22 @@ function hasDuplicateMapKey(node: unknown): boolean {
  * the config. Errors outside `lifecycle:` still throw.
  */
 export function parseConfigYaml(content: string): any {
-  const doc = parseDocument(content);
-  const syntaxError = doc.errors.find((error) => error.code !== 'DUPLICATE_KEY');
+  const doc = parseDocument(content)
+  const syntaxError = doc.errors.find((error) => error.code !== "DUPLICATE_KEY")
   if (syntaxError) {
-    throw syntaxError;
+    throw syntaxError
   }
-  const lifecyclePairs = topLevelLifecyclePairs(doc);
+  const lifecyclePairs = topLevelLifecyclePairs(doc)
   if (isMap(doc.contents) && lifecyclePairs.length > 0) {
-    doc.contents.items = doc.contents.items.filter((pair) => !lifecyclePairs.includes(pair));
+    doc.contents.items = doc.contents.items.filter((pair) => !lifecyclePairs.includes(pair))
   }
   if (doc.errors.length > 0 && (lifecyclePairs.length === 0 || hasDuplicateMapKey(doc.contents))) {
-    throw doc.errors[0];
+    throw doc.errors[0]
   }
-  return doc.toJS();
+  return doc.toJS()
 }
 
-export const MAX_CONTEXT_SIZE = 50 * 1024; // 50KB hard limit, shared with the references index
+export const MAX_CONTEXT_SIZE = 50 * 1024 // 50KB hard limit, shared with the references index
 
 /**
  * Build the warning for an artifact whose `rules:` list is not an array of
@@ -312,44 +280,38 @@ export const MAX_CONTEXT_SIZE = 50 * 1024; // 50KB hard limit, shared with the r
  * common cause: YAML reads it as a mapping, so the hint points at quoting.
  */
 function describeRulesShapeError(artifactId: string, rules: unknown): string {
-  const base = `Rules for '${artifactId}' must be an array of strings, ignoring this artifact's rules`;
+  const base = `Rules for '${artifactId}' must be an array of strings, ignoring this artifact's rules`
 
   if (!Array.isArray(rules)) {
-    return `${base}. rules.${artifactId} is ${describeYamlType(rules)}`;
+    return `${base}. rules.${artifactId} is ${describeYamlType(rules)}`
   }
 
-  const bad = rules
-    .map((rule, index) => ({ rule, index }))
-    .filter(({ rule }) => typeof rule !== 'string');
+  const bad = rules.map((rule, index) => ({ rule, index })).filter(({ rule }) => typeof rule !== "string")
 
   if (bad.length === 0) {
-    return base;
+    return base
   }
 
   // Name every offending index with its own shape, so a mixed list does not
   // have to be re-bisected one item at a time.
-  const details = bad
-    .map(({ rule, index }) => `rules.${artifactId}[${index}] is ${describeYamlType(rule)}`)
-    .join('; ');
+  const details = bad.map(({ rule, index }) => `rules.${artifactId}[${index}] is ${describeYamlType(rule)}`).join("; ")
 
   // A bare `-` item with an unquoted ": " is the common cause: YAML reads it as
   // a mapping. Say so rather than leaving the reader to work out the quoting.
-  const hasMapping = bad.some(({ rule }) => rule !== null && typeof rule === 'object' && !Array.isArray(rule));
-  const hint = hasMapping
-    ? ' — an unquoted ": " makes YAML read the item as a key/value pair; quote the whole scalar to keep it a string.'
-    : '';
+  const hasMapping = bad.some(({ rule }) => rule !== null && typeof rule === "object" && !Array.isArray(rule))
+  const hint = hasMapping ? ' — an unquoted ": " makes YAML read the item as a key/value pair; quote the whole scalar to keep it a string.' : ""
 
-  return `${base}. ${details}${hint}`;
+  return `${base}. ${details}${hint}`
 }
 
 /** Name a YAML value's shape in a warning, e.g. "a mapping" or "a number". */
 function describeYamlType(value: unknown): string {
-  if (value === null) return 'null';
-  if (Array.isArray(value)) return 'a nested list';
-  const type = typeof value;
-  if (type === 'object') return 'a mapping';
-  if (type === 'number' || type === 'boolean') return `a ${type}`;
-  return `a ${type}`;
+  if (value === null) return "null"
+  if (Array.isArray(value)) return "a nested list"
+  const type = typeof value
+  if (type === "object") return "a mapping"
+  if (type === "number" || type === "boolean") return `a ${type}`
+  return `a ${type}`
 }
 
 /**
@@ -372,149 +334,137 @@ function describeYamlType(value: unknown): string {
  * @returns Parsed config or null if file doesn't exist
  */
 export function readProjectConfig(projectRoot: string): ProjectConfig | null {
-  const configPath = resolveConfigFilePath(projectRoot);
+  const configPath = resolveConfigFilePath(projectRoot)
   if (configPath === null) {
-    return null; // No config is OK
+    return null // No config is OK
   }
 
   try {
-    const content = readFileSync(configPath, 'utf-8');
-    const raw = parseConfigYaml(content);
+    const content = readFileSync(configPath, "utf-8")
+    const raw = parseConfigYaml(content)
 
-    if (!raw || typeof raw !== 'object') {
-      console.warn(`openspec/config.yaml is not a valid YAML object`);
-      return null;
+    if (!raw || typeof raw !== "object") {
+      console.warn(`openspec/config.yaml is not a valid YAML object`)
+      return null
     }
 
-    const config: Partial<ProjectConfig> = {};
+    const config: Partial<ProjectConfig> = {}
 
     // Parse schema field using Zod
-    const schemaField = z.string().min(1);
-    const schemaResult = schemaField.safeParse(raw.schema);
+    const schemaField = z.string().min(1)
+    const schemaResult = schemaField.safeParse(raw.schema)
     if (schemaResult.success) {
-      config.schema = schemaResult.data;
+      config.schema = schemaResult.data
     } else if (raw.schema !== undefined) {
-      console.warn(`Invalid 'schema' field in config (must be non-empty string)`);
+      console.warn(`Invalid 'schema' field in config (must be non-empty string)`)
     }
 
     // Parse context field with size limit
     if (raw.context !== undefined) {
-      const contextField = z.string();
-      const contextResult = contextField.safeParse(raw.context);
+      const contextField = z.string()
+      const contextResult = contextField.safeParse(raw.context)
 
       if (contextResult.success) {
-        const contextSize = Buffer.byteLength(contextResult.data, 'utf-8');
+        const contextSize = Buffer.byteLength(contextResult.data, "utf-8")
         if (contextSize > MAX_CONTEXT_SIZE) {
-          console.warn(
-            `Context too large (${(contextSize / 1024).toFixed(1)}KB, limit: ${MAX_CONTEXT_SIZE / 1024}KB)`
-          );
-          console.warn(`Ignoring context field`);
+          console.warn(`Context too large (${(contextSize / 1024).toFixed(1)}KB, limit: ${MAX_CONTEXT_SIZE / 1024}KB)`)
+          console.warn(`Ignoring context field`)
         } else {
-          config.context = contextResult.data;
+          config.context = contextResult.data
         }
       } else {
-        console.warn(`Invalid 'context' field in config (must be string)`);
+        console.warn(`Invalid 'context' field in config (must be string)`)
       }
     }
 
     // Parse rules field using Zod
     if (raw.rules !== undefined) {
-      const rulesField = z.record(z.string(), z.array(z.string()));
+      const rulesField = z.record(z.string(), z.array(z.string()))
 
       // First check if it's an object structure (guard against null since typeof null === 'object')
-      if (typeof raw.rules === 'object' && raw.rules !== null && !Array.isArray(raw.rules)) {
+      if (typeof raw.rules === "object" && raw.rules !== null && !Array.isArray(raw.rules)) {
         // Artifact ids are intentionally not restricted to the built-in naming
         // convention, so keys such as "constructor" remain valid for custom
         // schemas. A null-prototype map preserves those keys as data without
         // letting "__proto__" mutate the lookup object's prototype.
-        const parsedRules: Record<string, string[]> = Object.create(null);
-        let hasValidRules = false;
+        const parsedRules: Record<string, string[]> = Object.create(null)
+        let hasValidRules = false
 
         for (const [artifactId, rules] of Object.entries(raw.rules)) {
-          const rulesArrayResult = z.array(z.string()).safeParse(rules);
+          const rulesArrayResult = z.array(z.string()).safeParse(rules)
 
           if (rulesArrayResult.success) {
             // Filter out empty strings
-            const validRules = rulesArrayResult.data.filter((r) => r.length > 0);
+            const validRules = rulesArrayResult.data.filter((r) => r.length > 0)
             if (validRules.length > 0) {
-              parsedRules[artifactId] = validRules;
-              hasValidRules = true;
+              parsedRules[artifactId] = validRules
+              hasValidRules = true
             }
             if (validRules.length < rulesArrayResult.data.length) {
-              console.warn(
-                `Some rules for '${artifactId}' are empty strings, ignoring them`
-              );
+              console.warn(`Some rules for '${artifactId}' are empty strings, ignoring them`)
             }
           } else {
-            console.warn(describeRulesShapeError(artifactId, rules));
+            console.warn(describeRulesShapeError(artifactId, rules))
           }
         }
 
         if (hasValidRules) {
-          config.rules = parsedRules;
+          config.rules = parsedRules
         }
       } else {
-        console.warn(`Invalid 'rules' field in config (must be object)`);
+        console.warn(`Invalid 'rules' field in config (must be object)`)
       }
     }
 
-    const operations = parseOperations(raw.operations);
+    const operations = parseOperations(raw.operations)
     if (operations) {
-      config.operations = operations;
+      config.operations = operations
     }
 
-    const references = parseDeclarationList(raw.references);
+    const references = parseDeclarationList(raw.references)
     if (references) {
-      config.references = references;
+      config.references = references
     }
 
     // Parse store pointer field: a string, or dropped with a warning.
     // (Root resolution does NOT use this parse — it uses readStorePointer
     // below, which errors on malformed pointers instead of dropping.)
     if (raw.store !== undefined) {
-      if (typeof raw.store === 'string') {
-        config.store = raw.store;
+      if (typeof raw.store === "string") {
+        config.store = raw.store
       } else {
-        console.warn(
-          `Warning: ignoring invalid store: field in ${configPathForWarnings(projectRoot)} (must be a single store id string).`
-        );
+        console.warn(`Warning: ignoring invalid store: field in ${configPathForWarnings(projectRoot)} (must be a single store id string).`)
       }
     }
 
     // Parse githubCopilot preferences (only cloudAgent is recognized today).
     if (raw.githubCopilot !== undefined) {
-      if (
-        typeof raw.githubCopilot === 'object' &&
-        raw.githubCopilot !== null &&
-        !Array.isArray(raw.githubCopilot)
-      ) {
-        const cloudAgent = (raw.githubCopilot as Record<string, unknown>).cloudAgent;
-        if (typeof cloudAgent === 'boolean') {
-          config.githubCopilot = { cloudAgent };
+      if (typeof raw.githubCopilot === "object" && raw.githubCopilot !== null && !Array.isArray(raw.githubCopilot)) {
+        const cloudAgent = (raw.githubCopilot as Record<string, unknown>).cloudAgent
+        if (typeof cloudAgent === "boolean") {
+          config.githubCopilot = { cloudAgent }
         } else if (cloudAgent !== undefined) {
-          console.warn(`Invalid 'githubCopilot.cloudAgent' field in config (must be a boolean)`);
+          console.warn(`Invalid 'githubCopilot.cloudAgent' field in config (must be a boolean)`)
         }
       } else {
-        console.warn(`Invalid 'githubCopilot' field in config (must be an object)`);
+        console.warn(`Invalid 'githubCopilot' field in config (must be an object)`)
       }
     }
 
     // Parse skillsScope: the team's choice of where this project's skills live.
     if (raw.skillsScope !== undefined) {
-      if (raw.skillsScope === 'project' || raw.skillsScope === 'global') {
-        config.skillsScope = raw.skillsScope;
+      if (raw.skillsScope === "project" || raw.skillsScope === "global") {
+        config.skillsScope = raw.skillsScope
       } else {
-        console.warn(`Invalid 'skillsScope' field in config (must be "project" or "global")`);
+        console.warn(`Invalid 'skillsScope' field in config (must be "project" or "global")`)
       }
     }
 
     // Return partial config even if some fields failed
-    return Object.keys(config).length > 0 ? (config as ProjectConfig) : null;
+    return Object.keys(config).length > 0 ? (config as ProjectConfig) : null
   } catch (error) {
-    console.warn(
-      `Warning: could not parse ${configPathForWarnings(projectRoot)} (${error instanceof Error ? error.message.split('\n')[0] : String(error)}); ignoring it.`
-    );
-    return null;
+    console.warn(`Warning: could not parse ${configPathForWarnings(projectRoot)} (${error instanceof Error ? error.message.split("\n")[0] : String(error)}); ignoring it.`)
+    return null
   }
 }
 
@@ -523,31 +473,28 @@ export function readProjectConfig(projectRoot: string): ProjectConfig | null {
  * YAML at all. `readProjectConfig` ignores such a file with a warning, so
  * `validate` uses this to fail instead and give CI a non-zero exit (#1892).
  */
-export function readConfigParseError(
-  projectRoot: string
-): { kind: 'read' | 'parse'; filePath: string; message: string } | null {
-  const filePath = resolveConfigFilePath(projectRoot);
+export function readConfigParseError(projectRoot: string): { kind: "read" | "parse"; filePath: string; message: string } | null {
+  const filePath = resolveConfigFilePath(projectRoot)
   if (filePath === null) {
-    return null;
+    return null
   }
-  const firstLine = (error: unknown) =>
-    error instanceof Error ? error.message.split('\n')[0] : String(error);
-  let content: string;
+  const firstLine = (error: unknown) => (error instanceof Error ? error.message.split("\n")[0] : String(error))
+  let content: string
   try {
-    content = readFileSync(filePath, 'utf-8');
+    content = readFileSync(filePath, "utf-8")
   } catch (error) {
-    return { kind: 'read', filePath, message: firstLine(error) };
+    return { kind: "read", filePath, message: firstLine(error) }
   }
   try {
-    parseConfigYaml(content);
-    return null;
+    parseConfigYaml(content)
+    return null
   } catch (error) {
-    return { kind: 'parse', filePath, message: firstLine(error) };
+    return { kind: "parse", filePath, message: firstLine(error) }
   }
 }
 
 function configPathForWarnings(projectRoot: string): string {
-  return resolveConfigFilePath(projectRoot) ?? path.join(projectRoot, 'openspec', 'config.yaml');
+  return resolveConfigFilePath(projectRoot) ?? path.join(projectRoot, "openspec", "config.yaml")
 }
 
 /**
@@ -560,23 +507,17 @@ function configPathForWarnings(projectRoot: string): string {
  * @param validArtifactIds - Set of valid artifact IDs across all schemas
  * @returns Array of warning messages for unknown artifact IDs
  */
-export function validateConfigRules(
-  rules: Record<string, string[]>,
-  validArtifactIds: Set<string>
-): string[] {
-  const warnings: string[] = [];
+export function validateConfigRules(rules: Record<string, string[]>, validArtifactIds: Set<string>): string[] {
+  const warnings: string[] = []
 
   for (const artifactId of Object.keys(rules)) {
     if (!validArtifactIds.has(artifactId)) {
-      const validIds = Array.from(validArtifactIds).sort().join(', ');
-      warnings.push(
-        `Unknown artifact ID in rules: "${artifactId}". ` +
-          `It matches no artifact in any available schema. Known artifact IDs: ${validIds}`
-      );
+      const validIds = Array.from(validArtifactIds).sort().join(", ")
+      warnings.push(`Unknown artifact ID in rules: "${artifactId}". ` + `It matches no artifact in any available schema. Known artifact IDs: ${validIds}`)
     }
   }
 
-  return warnings;
+  return warnings
 }
 
 /**
@@ -587,33 +528,26 @@ export function validateConfigRules(
  * @param availableSchemas - List of available schemas with their type (built-in or project-local)
  * @returns Error message with suggestions and available schemas
  */
-export function suggestSchemas(
-  invalidSchemaName: string,
-  availableSchemas: { name: string; isBuiltIn: boolean }[]
-): string {
+export function suggestSchemas(invalidSchemaName: string, availableSchemas: { name: string; isBuiltIn: boolean }[]): string {
   // Simple fuzzy match: Levenshtein distance
   function levenshtein(a: string, b: string): number {
-    const matrix: number[][] = [];
+    const matrix: number[][] = []
     for (let i = 0; i <= b.length; i++) {
-      matrix[i] = [i];
+      matrix[i] = [i]
     }
     for (let j = 0; j <= a.length; j++) {
-      matrix[0][j] = j;
+      matrix[0][j] = j
     }
     for (let i = 1; i <= b.length; i++) {
       for (let j = 1; j <= a.length; j++) {
         if (b.charAt(i - 1) === a.charAt(j - 1)) {
-          matrix[i][j] = matrix[i - 1][j - 1];
+          matrix[i][j] = matrix[i - 1][j - 1]
         } else {
-          matrix[i][j] = Math.min(
-            matrix[i - 1][j - 1] + 1,
-            matrix[i][j - 1] + 1,
-            matrix[i - 1][j] + 1
-          );
+          matrix[i][j] = Math.min(matrix[i - 1][j - 1] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j] + 1)
         }
       }
     }
-    return matrix[b.length][a.length];
+    return matrix[b.length][a.length]
   }
 
   // Find closest matches (distance <= 3)
@@ -621,35 +555,35 @@ export function suggestSchemas(
     .map((s) => ({ ...s, distance: levenshtein(invalidSchemaName, s.name) }))
     .filter((s) => s.distance <= 3)
     .sort((a, b) => a.distance - b.distance)
-    .slice(0, 3);
+    .slice(0, 3)
 
-  const builtIn = availableSchemas.filter((s) => s.isBuiltIn).map((s) => s.name);
-  const projectLocal = availableSchemas.filter((s) => !s.isBuiltIn).map((s) => s.name);
+  const builtIn = availableSchemas.filter((s) => s.isBuiltIn).map((s) => s.name)
+  const projectLocal = availableSchemas.filter((s) => !s.isBuiltIn).map((s) => s.name)
 
-  let message = `Schema '${invalidSchemaName}' not found in openspec/config.yaml\n\n`;
+  let message = `Schema '${invalidSchemaName}' not found in openspec/config.yaml\n\n`
 
   if (suggestions.length > 0) {
-    message += `Did you mean one of these?\n`;
+    message += `Did you mean one of these?\n`
     suggestions.forEach((s) => {
-      const type = s.isBuiltIn ? 'built-in' : 'project-local';
-      message += `  - ${s.name} (${type})\n`;
-    });
-    message += '\n';
+      const type = s.isBuiltIn ? "built-in" : "project-local"
+      message += `  - ${s.name} (${type})\n`
+    })
+    message += "\n"
   }
 
-  message += `Available schemas:\n`;
+  message += `Available schemas:\n`
   if (builtIn.length > 0) {
-    message += `  Built-in: ${builtIn.join(', ')}\n`;
+    message += `  Built-in: ${builtIn.join(", ")}\n`
   }
   if (projectLocal.length > 0) {
-    message += `  Project-local: ${projectLocal.join(', ')}\n`;
+    message += `  Project-local: ${projectLocal.join(", ")}\n`
   } else {
-    message += `  Project-local: (none found)\n`;
+    message += `  Project-local: (none found)\n`
   }
 
-  message += `\nFix: Edit openspec/config.yaml and change 'schema: ${invalidSchemaName}' to a valid schema name`;
+  message += `\nFix: Edit openspec/config.yaml and change 'schema: ${invalidSchemaName}' to a valid schema name`
 
-  return message;
+  return message
 }
 
 // -----------------------------------------------------------------------------
@@ -658,13 +592,13 @@ export function suggestSchemas(
 
 export interface StorePointerRead {
   /** The declared store id, when present and a string. */
-  value?: string;
+  value?: string
   /** Set when the pointer cannot be trusted: the config file could not be
    * read as YAML, or the store key is present but not a string. An empty
    * or comments-only config is NOT malformed - it simply has no pointer. */
-  malformed?: 'unparseable' | 'non_string';
+  malformed?: "unparseable" | "non_string"
   /** Absolute path of the config file actually read, or null when none exists. */
-  filePath: string | null;
+  filePath: string | null
 }
 
 /**
@@ -675,47 +609,45 @@ export interface StorePointerRead {
  * a dropped pointer would silently flip where work lands.
  */
 export function readStorePointer(projectRoot: string): StorePointerRead {
-  const configPath = resolveConfigFilePath(projectRoot);
+  const configPath = resolveConfigFilePath(projectRoot)
   if (configPath === null) {
-    return { filePath: null };
+    return { filePath: null }
   }
 
   try {
-    const raw = parseConfigYaml(readFileSync(configPath, 'utf-8'));
+    const raw = parseConfigYaml(readFileSync(configPath, "utf-8"))
     // Empty, comments-only, or non-mapping configs carry no pointer;
     // they are imperfect, not malformed (readProjectConfig owns the
     // field warnings for those).
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return { filePath: configPath };
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return { filePath: configPath }
     }
-    const value = (raw as Record<string, unknown>).store;
+    const value = (raw as Record<string, unknown>).store
     if (value === undefined) {
-      return { filePath: configPath };
+      return { filePath: configPath }
     }
-    if (typeof value === 'string') {
-      return { value, filePath: configPath };
+    if (typeof value === "string") {
+      return { value, filePath: configPath }
     }
-    return { malformed: 'non_string', filePath: configPath };
+    return { malformed: "non_string", filePath: configPath }
   } catch {
-    return { malformed: 'unparseable', filePath: configPath };
+    return { malformed: "unparseable", filePath: configPath }
   }
 }
 
 /** Shared .yaml/.yml probe used by readProjectConfig and readStorePointer. */
 export function resolveConfigFilePath(projectRoot: string): string | null {
-  const yamlPath = path.join(projectRoot, 'openspec', 'config.yaml');
+  const yamlPath = path.join(projectRoot, "openspec", "config.yaml")
   if (existsSync(yamlPath)) {
-    return yamlPath;
+    return yamlPath
   }
-  const ymlPath = path.join(projectRoot, 'openspec', 'config.yml');
-  return existsSync(ymlPath) ? ymlPath : null;
+  const ymlPath = path.join(projectRoot, "openspec", "config.yml")
+  return existsSync(ymlPath) ? ymlPath : null
 }
 
 /** Human rendering of a malformed pointer reason, shared by every surface. */
-export function storePointerProblem(reason: 'unparseable' | 'non_string'): string {
-  return reason === 'unparseable'
-    ? 'the config file could not be read as YAML'
-    : 'the store key must be a single store id string';
+export function storePointerProblem(reason: "unparseable" | "non_string"): string {
+  return reason === "unparseable" ? "the config file could not be read as YAML" : "the store key must be a single store id string"
 }
 
 export interface OpenSpecDirClassification {
@@ -723,8 +655,8 @@ export interface OpenSpecDirClassification {
    * True when openspec/specs or openspec/changes exists as a directory
    * that is not itself a store root.
    */
-  hasPlanningShape: boolean;
-  pointer: StorePointerRead;
+  hasPlanningShape: boolean
+  pointer: StorePointerRead
 }
 
 /**
@@ -738,21 +670,19 @@ export interface OpenSpecDirClassification {
  * would make $HOME the phantom root the qualifying walk exists to prevent.
  */
 export function classifyOpenSpecDir(projectRoot: string): OpenSpecDirClassification {
-  const openspecDir = path.join(projectRoot, 'openspec');
-  const hasPlanningShape =
-    isPlanningDirectorySync(path.join(openspecDir, 'specs')) ||
-    isPlanningDirectorySync(path.join(openspecDir, 'changes'));
-  return { hasPlanningShape, pointer: readStorePointer(projectRoot) };
+  const openspecDir = path.join(projectRoot, "openspec")
+  const hasPlanningShape = isPlanningDirectorySync(path.join(openspecDir, "specs")) || isPlanningDirectorySync(path.join(openspecDir, "changes"))
+  return { hasPlanningShape, pointer: readStorePointer(projectRoot) }
 }
 
 function isPlanningDirectorySync(candidatePath: string): boolean {
-  return isDirectorySync(candidatePath) && !existsSync(getStoreMetadataPath(candidatePath));
+  return isDirectorySync(candidatePath) && !existsSync(getStoreMetadataPath(candidatePath))
 }
 
 function isDirectorySync(candidatePath: string): boolean {
   try {
-    return statSync(candidatePath).isDirectory();
+    return statSync(candidatePath).isDirectory()
   } catch {
-    return false;
+    return false
   }
 }

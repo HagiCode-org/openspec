@@ -4,9 +4,9 @@
  * Formats commands for CodeBuddy following its frontmatter specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * CodeBuddy adapter for command generation.
@@ -14,10 +14,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Frontmatter: name, description, argument-hint
  */
 export const codebuddyAdapter: ToolCommandAdapter = {
-  toolId: 'codebuddy',
+  toolId: "codebuddy",
 
   getFilePath(commandId: string): string {
-    return path.join('.codebuddy', 'commands', 'opsx', `${commandId}.md`);
+    return path.join(".codebuddy", "commands", "opsx", `${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -28,6 +28,6 @@ argument-hint: "[command arguments]"
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

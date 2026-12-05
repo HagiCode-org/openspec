@@ -1,7 +1,7 @@
-import { CommandAdapterRegistry } from './command-generation/index.js';
-import { getInvocationForAdapter, type CommandInvocation } from './command-generation/invocation.js';
+import { CommandAdapterRegistry } from "./command-generation/index.js"
+import { getInvocationForAdapter, type CommandInvocation } from "./command-generation/invocation.js"
 
-export type CommandSurfaceCapability = 'adapter-backed' | 'skills-invocable' | 'none';
+export type CommandSurfaceCapability = "adapter-backed" | "skills-invocable" | "none"
 
 /**
  * How the tool spells its OpenSpec commands: the name from the command files
@@ -9,20 +9,20 @@ export type CommandSurfaceCapability = 'adapter-backed' | 'skills-invocable' | '
  * tools with no command adapter, which have no command names to spell.
  */
 export function resolveCommandInvocation(toolId: string): CommandInvocation | undefined {
-  const adapter = CommandAdapterRegistry.get(toolId);
-  return adapter ? getInvocationForAdapter(adapter) : undefined;
+  const adapter = CommandAdapterRegistry.get(toolId)
+  return adapter ? getInvocationForAdapter(adapter) : undefined
 }
 
 export function resolveCommandSurfaceCapability(toolId: string): CommandSurfaceCapability {
   if (CommandAdapterRegistry.has(toolId)) {
-    return 'adapter-backed';
+    return "adapter-backed"
   }
 
-  if (toolId === 'codex' || toolId === 'warp') {
-    return 'skills-invocable';
+  if (toolId === "codex" || toolId === "warp") {
+    return "skills-invocable"
   }
 
-  return 'none';
+  return "none"
 }
 
 /**
@@ -35,5 +35,5 @@ export function resolveCommandSurfaceCapability(toolId: string): CommandSurfaceC
  * Edited ones are kept and listed (see `reconcileCommandFiles`).
  */
 export function shouldReconcileCommandFilesForTool(toolId: string): boolean {
-  return resolveCommandSurfaceCapability(toolId) === 'adapter-backed';
+  return resolveCommandSurfaceCapability(toolId) === "adapter-backed"
 }

@@ -9,10 +9,10 @@ export {
   getGlobalConfigPath,
   getGlobalConfig,
   saveGlobalConfig,
-  getGlobalDataDir
-} from './global-config.js';
+  getGlobalDataDir,
+} from "./global-config.js"
 
-export * from './references.js';
-export * from './store/index.js';
-export * from './planning-home.js';
-export * from './openspec-root.js';
+export * from "./references.js"
+export * from "./store/index.js"
+export * from "./planning-home.js"
+export * from "./openspec-root.js"

@@ -8,24 +8,24 @@
  * from one code path instead of two descriptions of it.
  */
 
-import path from 'path';
-import * as fs from 'fs';
-import os from 'os';
-import { FileSystemUtils } from '../utils/file-system.js';
-import { DISK_VIEW, type FileView } from './file-view.js';
-import { createSkillLink, skillLinkText } from './shared/skill-links.js';
+import path from "path"
+import * as fs from "fs"
+import os from "os"
+import { FileSystemUtils } from "../utils/file-system.js"
+import { DISK_VIEW, type FileView } from "./file-view.js"
+import { createSkillLink, skillLinkText } from "./shared/skill-links.js"
 
-export type UpdatePlanAction = 'add' | 'update' | 'delete';
+export type UpdatePlanAction = "add" | "update" | "delete"
 
 export interface UpdatePlanChange {
   /** Project-relative POSIX path, or an absolute path (home collapsed to `~`) for files outside the project. */
-  path: string;
-  action: UpdatePlanAction;
+  path: string
+  action: UpdatePlanAction
   /**
    * Tool the file belongs to, as configured (e.g. `claude`), or `openspec`
    * for OpenSpec's own files: the global config and legacy-artifact cleanup.
    */
-  tool: string;
+  tool: string
 }
 
 /**
@@ -33,126 +33,120 @@ export interface UpdatePlanChange {
  * about, which the plan lists as a non-interactive run makes it. Stable
  * identifiers, for a caller that branches on them.
  */
-export type UpdatePlanNoteCode =
-  | 'legacy-tool-directories'
-  | 'legacy-artifacts'
-  | 'edited-skills'
-  | 'global-skills'
-  | 'removed-skills'
-  | 'left-alone-skills';
+export type UpdatePlanNoteCode = "legacy-tool-directories" | "legacy-artifacts" | "edited-skills" | "global-skills" | "removed-skills" | "left-alone-skills"
 
 export interface UpdatePlanNote {
-  code: UpdatePlanNoteCode;
-  message: string;
+  code: UpdatePlanNoteCode
+  message: string
 }
 
 export interface UpdatePlanFailure {
-  tool: string;
-  error: string;
+  tool: string
+  error: string
 }
 
 export interface UpdatePlan {
-  changes: UpdatePlanChange[];
+  changes: UpdatePlanChange[]
   /**
    * Steps a terminal user would be asked about. `changes` lists them as a
    * non-interactive run makes them. Empty for an ordinary refresh.
    */
-  notes: UpdatePlanNote[];
+  notes: UpdatePlanNote[]
   /**
    * Tools the real update would fail on. Reported rather than thrown: one
    * broken tool must not cost the caller the rest of the plan.
    */
-  failures: UpdatePlanFailure[];
+  failures: UpdatePlanFailure[]
 }
 
 /** Every filesystem mutation `update` makes while generating artifacts. */
 export interface UpdateFileOps {
-  writeFile(filePath: string, content: string, tool: string): Promise<void>;
-  removeFile(filePath: string, tool: string): Promise<void>;
-  removeDirectory(dirPath: string, tool: string): Promise<void>;
+  writeFile(filePath: string, content: string, tool: string): Promise<void>
+  removeFile(filePath: string, tool: string): Promise<void>
+  removeDirectory(dirPath: string, tool: string): Promise<void>
   /** Removes a directory already known to be empty. */
-  removeEmptyDirectory(dirPath: string): Promise<void>;
+  removeEmptyDirectory(dirPath: string): Promise<void>
   /**
    * Links a skill folder into a tool's own `skills/` folder (a plain copy
    * where a link can't be made). The caller has checked the spot is not the
    * user's.
    */
-  linkSkill(linkPath: string, targetDir: string, tool: string): Promise<void>;
+  linkSkill(linkPath: string, targetDir: string, tool: string): Promise<void>
 }
 
 export const realFileOps: UpdateFileOps = {
   async writeFile(filePath, content) {
-    await FileSystemUtils.writeFile(filePath, content);
+    await FileSystemUtils.writeFile(filePath, content)
   },
   async removeFile(filePath) {
-    await fs.promises.unlink(filePath);
+    await fs.promises.unlink(filePath)
   },
   async removeDirectory(dirPath) {
-    await fs.promises.rm(dirPath, { recursive: true, force: true });
+    await fs.promises.rm(dirPath, { recursive: true, force: true })
   },
   async removeEmptyDirectory(dirPath) {
-    await fs.promises.rmdir(dirPath);
+    await fs.promises.rmdir(dirPath)
   },
   async linkSkill(linkPath, targetDir) {
-    createSkillLink(linkPath, targetDir);
+    createSkillLink(linkPath, targetDir)
   },
-};
+}
 
 export class UpdatePlanRecorder implements UpdateFileOps {
-  private readonly notes: UpdatePlanNote[] = [];
-  private readonly failures: UpdatePlanFailure[] = [];
+  private readonly notes: UpdatePlanNote[] = []
+  private readonly failures: UpdatePlanFailure[] = []
   /**
    * The tree as the real update would have it so far: absolute path to planned
    * content, a moved directory, or null once planned away (a removed directory
    * takes everything under it). Steps that read what an earlier step left
    * behind read this through `view`.
    */
-  private readonly staged = new Map<string, string | null | typeof STAGED_DIRECTORY>();
+  private readonly staged = new Map<string, string | null | typeof STAGED_DIRECTORY>()
   /** Every file path the plan has touched, with the tool that touched it last. */
-  private readonly touched = new Map<string, string>();
+  private readonly touched = new Map<string, string>()
   /** Links the plan makes: absolute link path to the absolute folder it points at. */
-  private readonly links = new Map<string, string>();
+  private readonly links = new Map<string, string>()
 
   constructor(private readonly projectPath: string) {}
 
   async writeFile(filePath: string, content: string, tool: string): Promise<void> {
-    const target = path.resolve(filePath);
-    this.probeWrite(target);
-    this.stage(target, content, tool);
+    const target = path.resolve(filePath)
+    this.probeWrite(target)
+    this.stage(target, content, tool)
   }
 
   async removeFile(filePath: string, tool: string): Promise<void> {
-    const target = path.resolve(filePath);
-    this.probeRemove(target);
-    this.stage(target, null, tool);
+    const target = path.resolve(filePath)
+    this.probeRemove(target)
+    this.stage(target, null, tool)
   }
 
   async removeEmptyDirectory(dirPath: string): Promise<void> {
     // An empty directory holds no file, so there is nothing to list.
-    this.staged.set(path.resolve(dirPath), null);
+    this.staged.set(path.resolve(dirPath), null)
   }
 
   async linkSkill(linkPath: string, targetDir: string, tool: string): Promise<void> {
-    const to = path.resolve(linkPath);
-    const from = path.resolve(targetDir);
-    let existing: fs.Stats | undefined;
+    const to = path.resolve(linkPath)
+    const from = path.resolve(targetDir)
+    let existing: fs.Stats | undefined
     try {
-      existing = fs.lstatSync(to);
+      existing = fs.lstatSync(to)
     } catch {
-      existing = undefined;
+      existing = undefined
     }
     if (existing?.isSymbolicLink() && !this.links.has(to) && this.stagedEntry(to) === undefined) {
-      if (path.resolve(path.dirname(to), fs.readlinkSync(to)) === from) return; // already this link
-      this.stage(to, null, tool);
-    } else if (this.entryKind(to).kind !== 'missing') {
+      if (path.resolve(path.dirname(to), fs.readlinkSync(to)) === from) return // already this link
+      this.stage(to, null, tool)
+    } else if (this.entryKind(to).kind !== "missing") {
       // A copy where the link goes: everything in it goes, as the real link
       // replaces it.
-      for (const filePath of this.filesUnder(to)) this.stage(filePath, null, tool);
-      this.staged.set(to, null);
+      for (const filePath of this.filesUnder(to)) this.stage(filePath, null, tool)
+      this.staged.set(to, null)
     }
-    this.probeCreatableIn(path.dirname(to));
-    this.links.set(to, from);
-    this.touched.set(to, tool);
+    this.probeCreatableIn(path.dirname(to))
+    this.links.set(to, from)
+    this.touched.set(to, tool)
   }
 
   /**
@@ -161,46 +155,46 @@ export class UpdatePlanRecorder implements UpdateFileOps {
    */
   private throughLinks(target: string): string {
     for (let current = target; ; current = path.dirname(current)) {
-      const linked = this.links.get(current);
+      const linked = this.links.get(current)
       if (linked !== undefined) {
-        return this.throughLinks(path.join(linked, path.relative(current, target)));
+        return this.throughLinks(path.join(linked, path.relative(current, target)))
       }
-      if (path.dirname(current) === current) return target;
+      if (path.dirname(current) === current) return target
     }
   }
 
   /** The text of the link the real update makes: relative to the real folder it sits in. */
   private linkText(linkPath: string): string {
-    return skillLinkText(linkPath, this.links.get(linkPath)!);
+    return skillLinkText(linkPath, this.links.get(linkPath)!)
   }
 
   async removeDirectory(dirPath: string, tool: string): Promise<void> {
-    const target = path.resolve(dirPath);
+    const target = path.resolve(dirPath)
     if (this.links.delete(target)) {
-      this.stage(target, null, tool);
-      return;
+      this.stage(target, null, tool)
+      return
     }
     // A symlinked skills directory - what a dotfile manager leaves behind - is
     // removed as the link itself: `fs.rm` with `recursive` unlinks it and never
     // touches the tree it points at, so the link is the one entry that goes.
-    let stats: fs.Stats | null = null;
+    let stats: fs.Stats | null = null
     try {
-      stats = fs.lstatSync(target);
+      stats = fs.lstatSync(target)
     } catch {
-      stats = null;
+      stats = null
     }
     if (stats?.isSymbolicLink()) {
-      this.stage(target, null, tool);
-      return;
+      this.stage(target, null, tool)
+      return
     }
     // Otherwise every file under it goes - on disk, and any the plan put there.
     // Each is cleared on its own: a file's own entry outranks its directory's.
-    for (const filePath of this.filesUnder(target)) this.stage(filePath, null, tool);
+    for (const filePath of this.filesUnder(target)) this.stage(filePath, null, tool)
     // A prior move can have staged a directory where the installer now writes SKILL.md.
     for (const [file, entry] of this.staged) {
-      if (entry === STAGED_DIRECTORY && file.startsWith(target + path.sep)) this.staged.set(file, null);
+      if (entry === STAGED_DIRECTORY && file.startsWith(target + path.sep)) this.staged.set(file, null)
     }
-    this.staged.set(target, null);
+    this.staged.set(target, null)
   }
 
   /**
@@ -208,28 +202,28 @@ export class UpdatePlanRecorder implements UpdateFileOps {
    * moves, a directory with everything in it.
    */
   async moveFile(source: string, destination: string, tool: string): Promise<void> {
-    const from = path.resolve(source);
-    const to = path.resolve(destination);
-    this.probeCreatableIn(path.dirname(to));
-    if (this.entryKind(from).kind === 'directory') {
-      if (this.entryKind(to).kind !== 'missing') {
-        throw errnoError('ENOTEMPTY', 'directory not empty', 'rename', to);
+    const from = path.resolve(source)
+    const to = path.resolve(destination)
+    this.probeCreatableIn(path.dirname(to))
+    if (this.entryKind(from).kind === "directory") {
+      if (this.entryKind(to).kind !== "missing") {
+        throw errnoError("ENOTEMPTY", "directory not empty", "rename", to)
       }
-      const files = this.filesUnder(from);
-      const contents = files.map((filePath) => [filePath, this.view.read(filePath)] as const);
-      for (const filePath of files) this.stage(filePath, null, tool);
-      this.staged.set(from, null);
-      this.staged.set(to, STAGED_DIRECTORY);
+      const files = this.filesUnder(from)
+      const contents = files.map((filePath) => [filePath, this.view.read(filePath)] as const)
+      for (const filePath of files) this.stage(filePath, null, tool)
+      this.staged.set(from, null)
+      this.staged.set(to, STAGED_DIRECTORY)
       for (const [filePath, content] of contents) {
-        this.stage(path.join(to, path.relative(from, filePath)), content, tool);
+        this.stage(path.join(to, path.relative(from, filePath)), content, tool)
       }
-      return;
+      return
     }
-    const content = this.view.read(from);
-    this.probeWrite(to);
-    this.probeRemove(from);
-    this.stage(from, null, tool);
-    this.stage(to, content, tool);
+    const content = this.view.read(from)
+    this.probeWrite(to)
+    this.probeRemove(from)
+    this.stage(from, null, tool)
+    this.stage(to, content, tool)
   }
 
   /**
@@ -237,60 +231,58 @@ export class UpdatePlanRecorder implements UpdateFileOps {
    * plan has not touched answers exactly as the disk does.
    */
   readonly view: FileView = {
-    exists: (filePath: string): boolean =>
-      this.entryKind(this.throughLinks(path.resolve(filePath))).kind !== 'missing',
-    isDirectory: (filePath: string): boolean =>
-      this.entryKind(this.throughLinks(path.resolve(filePath))).kind === 'directory',
+    exists: (filePath: string): boolean => this.entryKind(this.throughLinks(path.resolve(filePath))).kind !== "missing",
+    isDirectory: (filePath: string): boolean => this.entryKind(this.throughLinks(path.resolve(filePath))).kind === "directory",
     listDirectory: (dirPath: string): string[] => {
-      const directory = this.throughLinks(path.resolve(dirPath));
-      const names = new Set<string>();
-      const prefix = directory + path.sep;
+      const directory = this.throughLinks(path.resolve(dirPath))
+      const names = new Set<string>()
+      const prefix = directory + path.sep
       for (const filePath of this.filesUnder(directory)) {
-        names.add(path.relative(directory, filePath).split(path.sep)[0]);
+        names.add(path.relative(directory, filePath).split(path.sep)[0])
       }
       // Entries on disk that hold no file (an empty folder, a dangling link)
       // are listed too, as a real listing would, unless the plan removes them.
       try {
         for (const name of fs.readdirSync(directory)) {
-          if (this.stagedEntry(path.join(directory, name)) !== null) names.add(name);
+          if (this.stagedEntry(path.join(directory, name)) !== null) names.add(name)
         }
       } catch {
         // Not a folder on disk (yet).
       }
       for (const key of [...this.staged.keys(), ...this.links.keys()]) {
         if (key.startsWith(prefix) && this.stagedEntry(key) !== null) {
-          names.add(path.relative(directory, key).split(path.sep)[0]);
+          names.add(path.relative(directory, key).split(path.sep)[0])
         }
       }
-      return [...names];
+      return [...names]
     },
     linkTarget: (filePath: string): string | undefined => {
-      const target = path.resolve(filePath);
-      const planned = this.links.get(target);
-      if (planned !== undefined) return planned;
+      const target = path.resolve(filePath)
+      const planned = this.links.get(target)
+      if (planned !== undefined) return planned
       // Planned away, or replaced: whatever link was on disk is gone.
-      if (this.stagedEntry(target) !== undefined) return undefined;
-      return DISK_VIEW.linkTarget!(target);
+      if (this.stagedEntry(target) !== undefined) return undefined
+      return DISK_VIEW.linkTarget!(target)
     },
     read: (filePath: string): string => {
-      const target = this.throughLinks(path.resolve(filePath));
-      const staged = this.stagedEntry(target);
-      if (staged === undefined) return fs.readFileSync(target, 'utf-8');
-      if (staged === null) throw errnoError('ENOENT', 'no such file or directory', 'open', target);
+      const target = this.throughLinks(path.resolve(filePath))
+      const staged = this.stagedEntry(target)
+      if (staged === undefined) return fs.readFileSync(target, "utf-8")
+      if (staged === null) throw errnoError("ENOENT", "no such file or directory", "open", target)
       if (staged === STAGED_DIRECTORY) {
-        throw errnoError('EISDIR', 'illegal operation on a directory', 'read', target);
+        throw errnoError("EISDIR", "illegal operation on a directory", "read", target)
       }
-      return staged;
+      return staged
     },
-  };
+  }
 
   addNote(code: UpdatePlanNoteCode, message: string): void {
-    if (this.notes.some((note) => note.code === code)) return;
-    this.notes.push({ code, message });
+    if (this.notes.some((note) => note.code === code)) return
+    this.notes.push({ code, message })
   }
 
   addFailure(tool: string, error: string): void {
-    this.failures.push({ tool, error });
+    this.failures.push({ tool, error })
   }
 
   /**
@@ -299,32 +291,30 @@ export class UpdatePlanRecorder implements UpdateFileOps {
    * already had, is no change at all.
    */
   getPlan(): UpdatePlan {
-    const byPath = new Map<string, UpdatePlanChange>();
+    const byPath = new Map<string, UpdatePlanChange>()
     for (const [filePath, tool] of this.touched) {
-      const before = originalEntry(filePath);
-      const after = this.links.has(filePath)
-        ? `symlink:${this.linkText(filePath)}`
-        : this.stagedEntry(filePath);
-      if (after === undefined || after === STAGED_DIRECTORY) continue;
-      let action: UpdatePlanAction | undefined;
+      const before = originalEntry(filePath)
+      const after = this.links.has(filePath) ? `symlink:${this.linkText(filePath)}` : this.stagedEntry(filePath)
+      if (after === undefined || after === STAGED_DIRECTORY) continue
+      let action: UpdatePlanAction | undefined
       if (after === null) {
-        if (before !== undefined) action = 'delete';
+        if (before !== undefined) action = "delete"
       } else if (before === undefined) {
-        action = 'add';
+        action = "add"
       } else if (before !== after) {
-        action = 'update';
+        action = "update"
       }
-      if (!action) continue;
-      const displayPath = this.toDisplayPath(filePath);
-      byPath.set(displayPath, { path: displayPath, action, tool });
+      if (!action) continue
+      const displayPath = this.toDisplayPath(filePath)
+      byPath.set(displayPath, { path: displayPath, action, tool })
     }
-    const changes = [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
-    return { changes, notes: [...this.notes], failures: [...this.failures] };
+    const changes = [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path))
+    return { changes, notes: [...this.notes], failures: [...this.failures] }
   }
 
   private stage(target: string, entry: string | null, tool: string): void {
-    this.staged.set(target, entry);
-    this.touched.set(target, tool);
+    this.staged.set(target, entry)
+    this.touched.set(target, tool)
   }
 
   /**
@@ -333,62 +323,58 @@ export class UpdatePlanRecorder implements UpdateFileOps {
    */
   private stagedEntry(target: string): string | null | typeof STAGED_DIRECTORY | undefined {
     for (let current = target; ; current = path.dirname(current)) {
-      const staged = this.staged.get(current);
-      if (staged === null) return null;
-      if (staged !== undefined && current === target) return staged;
-      if (path.dirname(current) === current) return undefined;
+      const staged = this.staged.get(current)
+      if (staged === null) return null
+      if (staged !== undefined && current === target) return staged
+      if (path.dirname(current) === current) return undefined
     }
   }
 
   /** Whether the plan has put any file or directory below `directory`. */
   private hasStagedDescendant(directory: string): boolean {
-    const prefix = directory.endsWith(path.sep) ? directory : directory + path.sep;
+    const prefix = directory.endsWith(path.sep) ? directory : directory + path.sep
     for (const key of this.staged.keys()) {
-      if (!key.startsWith(prefix)) continue;
-      const entry = this.stagedEntry(key);
-      if (entry !== null && entry !== undefined) return true;
+      if (!key.startsWith(prefix)) continue
+      const entry = this.stagedEntry(key)
+      if (entry !== null && entry !== undefined) return true
     }
-    return false;
+    return false
   }
 
   /** Files under a directory in the tree as planned: those on disk, and those the plan added. */
   private filesUnder(directory: string): string[] {
-    const files = new Set<string>();
+    const files = new Set<string>()
     for (const filePath of listFilesRecursively(directory)) {
-      if (this.stagedEntry(filePath) !== null) files.add(filePath);
+      if (this.stagedEntry(filePath) !== null) files.add(filePath)
     }
-    const prefix = directory + path.sep;
+    const prefix = directory + path.sep
     for (const key of this.staged.keys()) {
-      if (key.startsWith(prefix) && typeof this.stagedEntry(key) === 'string') files.add(key);
+      if (key.startsWith(prefix) && typeof this.stagedEntry(key) === "string") files.add(key)
     }
-    return [...files];
+    return [...files]
   }
 
   /**
    * What is at a path in the tree as planned, and whether that is what is on
    * disk (so its permissions are real).
    */
-  private entryKind(target: string): { kind: 'missing' | 'file' | 'directory'; onDisk: boolean } {
-    const staged = this.stagedEntry(target);
+  private entryKind(target: string): { kind: "missing" | "file" | "directory"; onDisk: boolean } {
+    const staged = this.stagedEntry(target)
     if (staged === null) {
       // Removed, but the plan may have written into it again since.
-      return this.hasStagedDescendant(target)
-        ? { kind: 'directory', onDisk: false }
-        : { kind: 'missing', onDisk: false };
+      return this.hasStagedDescendant(target) ? { kind: "directory", onDisk: false } : { kind: "missing", onDisk: false }
     }
-    if (staged === STAGED_DIRECTORY) return { kind: 'directory', onDisk: false };
-    if (typeof staged === 'string') {
-      return { kind: 'file', onDisk: fs.existsSync(target) };
+    if (staged === STAGED_DIRECTORY) return { kind: "directory", onDisk: false }
+    if (typeof staged === "string") {
+      return { kind: "file", onDisk: fs.existsSync(target) }
     }
     try {
-      return { kind: fs.statSync(target).isDirectory() ? 'directory' : 'file', onDisk: true };
+      return { kind: fs.statSync(target).isDirectory() ? "directory" : "file", onDisk: true }
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error;
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== "ENOENT" && code !== "ENOTDIR") throw error
     }
-    return this.hasStagedDescendant(target)
-      ? { kind: 'directory', onDisk: false }
-      : { kind: 'missing', onDisk: false };
+    return this.hasStagedDescendant(target) ? { kind: "directory", onDisk: false } : { kind: "missing", onDisk: false }
   }
 
   /**
@@ -398,25 +384,25 @@ export class UpdatePlanRecorder implements UpdateFileOps {
    * the real update stops for this tool, listing files it never writes.
    */
   private probeWrite(target: string): void {
-    const entry = this.entryKind(target);
-    if (entry.kind === 'directory') {
-      throw errnoError('EISDIR', 'illegal operation on a directory', 'open', target);
+    const entry = this.entryKind(target)
+    if (entry.kind === "directory") {
+      throw errnoError("EISDIR", "illegal operation on a directory", "open", target)
     }
-    if (entry.kind === 'file') {
-      if (entry.onDisk) fs.accessSync(target, fs.constants.W_OK);
-      return;
+    if (entry.kind === "file") {
+      if (entry.onDisk) fs.accessSync(target, fs.constants.W_OK)
+      return
     }
-    this.probeCreatableIn(path.dirname(target));
+    this.probeCreatableIn(path.dirname(target))
   }
 
   /** Fails the way unlinking the file would. */
   private probeRemove(target: string): void {
-    const entry = this.entryKind(target);
-    if (entry.kind === 'directory') {
-      throw errnoError('EISDIR', 'illegal operation on a directory', 'unlink', target);
+    const entry = this.entryKind(target)
+    if (entry.kind === "directory") {
+      throw errnoError("EISDIR", "illegal operation on a directory", "unlink", target)
     }
-    if (entry.kind === 'file' && entry.onDisk) {
-      fs.accessSync(path.dirname(target), fs.constants.W_OK);
+    if (entry.kind === "file" && entry.onDisk) {
+      fs.accessSync(path.dirname(target), fs.constants.W_OK)
     }
   }
 
@@ -426,37 +412,37 @@ export class UpdatePlanRecorder implements UpdateFileOps {
    */
   private probeCreatableIn(directory: string): void {
     for (let current = directory; ; current = path.dirname(current)) {
-      const entry = this.entryKind(current);
-      if (entry.kind === 'file') {
-        throw errnoError('ENOTDIR', 'not a directory', 'mkdir', current);
+      const entry = this.entryKind(current)
+      if (entry.kind === "file") {
+        throw errnoError("ENOTDIR", "not a directory", "mkdir", current)
       }
-      if (entry.kind === 'directory') {
-        if (entry.onDisk) fs.accessSync(current, fs.constants.W_OK);
-        return;
+      if (entry.kind === "directory") {
+        if (entry.onDisk) fs.accessSync(current, fs.constants.W_OK)
+        return
       }
-      if (path.dirname(current) === current) return;
+      if (path.dirname(current) === current) return
     }
   }
 
   private toDisplayPath(filePath: string): string {
-    const absolute = path.resolve(filePath);
-    const relative = path.relative(this.projectPath, absolute);
-    if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
-      return FileSystemUtils.toPosixPath(relative);
+    const absolute = path.resolve(filePath)
+    const relative = path.relative(this.projectPath, absolute)
+    if (relative && !relative.startsWith("..") && !path.isAbsolute(relative)) {
+      return FileSystemUtils.toPosixPath(relative)
     }
     // Same home resolution the skill paths use, so a global skill is named
     // against the home the generator wrote it to.
-    const home = process.env.USERPROFILE ?? process.env.HOME ?? os.homedir();
-    const fromHome = path.relative(home, absolute);
-    if (fromHome && !fromHome.startsWith('..') && !path.isAbsolute(fromHome)) {
-      return `~/${FileSystemUtils.toPosixPath(fromHome)}`;
+    const home = process.env.USERPROFILE ?? process.env.HOME ?? os.homedir()
+    const fromHome = path.relative(home, absolute)
+    if (fromHome && !fromHome.startsWith("..") && !path.isAbsolute(fromHome)) {
+      return `~/${FileSystemUtils.toPosixPath(fromHome)}`
     }
-    return FileSystemUtils.toPosixPath(absolute);
+    return FileSystemUtils.toPosixPath(absolute)
   }
 }
 
 /** Marks a path the plan has moved a whole directory to. */
-const STAGED_DIRECTORY = Symbol('staged directory');
+const STAGED_DIRECTORY = Symbol("staged directory")
 
 /**
  * A path as it is on disk now: a file's content (read through a symlink that
@@ -468,25 +454,22 @@ const STAGED_DIRECTORY = Symbol('staged directory');
  * plan; Windows has no such flag and no FIFOs to worry about.
  */
 function originalEntry(target: string): string | undefined {
-  let descriptor: number | undefined;
+  let descriptor: number | undefined
   try {
-    descriptor = fs.openSync(
-      target,
-      fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0)
-    );
+    descriptor = fs.openSync(target, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0))
     if (fs.fstatSync(descriptor).isFile()) {
-      return fs.readFileSync(descriptor, 'utf-8');
+      return fs.readFileSync(descriptor, "utf-8")
     }
   } catch {
     // Missing, a dangling link, or a directory on a platform that refuses to
     // open one: decided below.
   } finally {
-    if (descriptor !== undefined) fs.closeSync(descriptor);
+    if (descriptor !== undefined) fs.closeSync(descriptor)
   }
   try {
-    return `symlink:${fs.readlinkSync(target)}`;
+    return `symlink:${fs.readlinkSync(target)}`
   } catch {
-    return undefined;
+    return undefined
   }
 }
 
@@ -496,49 +479,49 @@ function errnoError(code: string, description: string, syscall: string, target: 
     code,
     syscall,
     path: target,
-  });
+  })
 }
 
 function listFilesRecursively(dirPath: string): string[] {
-  let entries: fs.Dirent[];
+  let entries: fs.Dirent[]
   try {
-    entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    entries = fs.readdirSync(dirPath, { withFileTypes: true })
   } catch {
-    return [];
+    return []
   }
-  const files: string[] = [];
+  const files: string[] = []
   for (const entry of entries) {
-    const full = path.join(dirPath, entry.name);
+    const full = path.join(dirPath, entry.name)
     if (entry.isDirectory()) {
-      files.push(...listFilesRecursively(full));
+      files.push(...listFilesRecursively(full))
     } else {
-      files.push(full);
+      files.push(full)
     }
   }
-  return files;
+  return files
 }
 
 /** Human-readable rendering of a dry-run plan. */
 export function formatUpdatePlan(plan: UpdatePlan): string {
-  const lines: string[] = [];
+  const lines: string[] = []
   if (plan.changes.length === 0) {
     // The notes below say what else the update does, outside this project's files.
-    const elsewhere = plan.notes.some((note) => note.code === 'global-skills');
-    lines.push(elsewhere ? 'No file in this folder would change.' : 'No changes: skills are up to date.');
+    const elsewhere = plan.notes.some((note) => note.code === "global-skills")
+    lines.push(elsewhere ? "No file in this folder would change." : "No changes: skills are up to date.")
   } else {
-    lines.push(`${plan.changes.length} file(s) would change:`);
-    const width = Math.max(...plan.changes.map((change) => change.action.length));
+    lines.push(`${plan.changes.length} file(s) would change:`)
+    const width = Math.max(...plan.changes.map((change) => change.action.length))
     for (const change of plan.changes) {
-      lines.push(`  ${change.action.padEnd(width)}  ${change.path}  (${change.tool})`);
+      lines.push(`  ${change.action.padEnd(width)}  ${change.path}  (${change.tool})`)
     }
   }
   for (const note of plan.notes) {
-    lines.push('');
-    lines.push(`Note: ${note.message}`);
+    lines.push("")
+    lines.push(`Note: ${note.message}`)
   }
   for (const failure of plan.failures) {
-    lines.push('');
-    lines.push(`Would fail: ${failure.tool} (${failure.error})`);
+    lines.push("")
+    lines.push(`Would fail: ${failure.tool} (${failure.error})`)
   }
-  return lines.join('\n');
+  return lines.join("\n")
 }

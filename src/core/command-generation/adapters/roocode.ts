@@ -5,8 +5,8 @@
  * Zoo Code uses markdown headers instead of YAML frontmatter.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
 
 /**
  * Zoo Code adapter for command generation.
@@ -14,10 +14,10 @@ import type { CommandContent, ToolCommandAdapter } from '../types.js';
  * Format: Markdown header with description
  */
 export const roocodeAdapter: ToolCommandAdapter = {
-  toolId: 'roocode',
+  toolId: "roocode",
 
   getFilePath(commandId: string): string {
-    return path.join('.roo', 'commands', `opsx-${commandId}.md`);
+    return path.join(".roo", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -26,6 +26,6 @@ export const roocodeAdapter: ToolCommandAdapter = {
 ${content.description}
 
 ${content.body}
-`;
+`
   },
-};
+}

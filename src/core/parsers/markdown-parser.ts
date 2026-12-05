@@ -1,72 +1,72 @@
-import { Spec, Change, Requirement, Scenario, Delta, DeltaOperation } from '../schemas/index.js';
-import { buildCodeFenceMask, extractRequirementText, hasScenarioBody } from './requirement-text.js';
-import { normalizeRequirementName, scenarioNameFromHeaderText, stripClosingSequence } from './requirement-blocks.js';
+import { Spec, Change, Requirement, Scenario, Delta, DeltaOperation } from "../schemas/index.js"
+import { buildCodeFenceMask, extractRequirementText, hasScenarioBody } from "./requirement-text.js"
+import { normalizeRequirementName, scenarioNameFromHeaderText, stripClosingSequence } from "./requirement-blocks.js"
 
 export interface Section {
-  level: number;
-  title: string;
-  content: string;
-  children: Section[];
+  level: number
+  title: string
+  content: string
+  children: Section[]
 }
 
 export class MarkdownParser {
-  private lines: string[];
-  private codeFenceLineMask: boolean[];
-  private currentLine: number;
+  private lines: string[]
+  private codeFenceLineMask: boolean[]
+  private currentLine: number
 
   constructor(content: string) {
-    const normalized = MarkdownParser.normalizeContent(content);
-    this.lines = normalized.split('\n');
-    this.codeFenceLineMask = buildCodeFenceMask(this.lines);
-    this.currentLine = 0;
+    const normalized = MarkdownParser.normalizeContent(content)
+    this.lines = normalized.split("\n")
+    this.codeFenceLineMask = buildCodeFenceMask(this.lines)
+    this.currentLine = 0
   }
 
   protected static normalizeContent(content: string): string {
     // Strip a UTF-8 BOM so a header on the first line still matches.
-    return content.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+    return content.replace(/^﻿/, "").replace(/\r\n?/g, "\n")
   }
 
   parseSpec(name: string): Spec {
-    const sections = this.parseSections();
-    const purpose = this.findSection(sections, 'Purpose')?.content || '';
-    
-    const requirementsSection = this.findSection(sections, 'Requirements');
-    
+    const sections = this.parseSections()
+    const purpose = this.findSection(sections, "Purpose")?.content || ""
+
+    const requirementsSection = this.findSection(sections, "Requirements")
+
     if (!purpose) {
-      throw new Error('Spec must have a Purpose section');
-    }
-    
-    if (!requirementsSection) {
-      throw new Error('Spec must have a Requirements section');
+      throw new Error("Spec must have a Purpose section")
     }
 
-    const requirements = this.parseRequirements(requirementsSection);
+    if (!requirementsSection) {
+      throw new Error("Spec must have a Requirements section")
+    }
+
+    const requirements = this.parseRequirements(requirementsSection)
 
     return {
       name,
       overview: purpose.trim(),
       requirements,
       metadata: {
-        version: '1.0.0',
-        format: 'openspec',
+        version: "1.0.0",
+        format: "openspec",
       },
-    };
+    }
   }
 
   parseChange(name: string): Change {
-    const sections = this.parseSections();
-    const why = this.findSection(sections, 'Why')?.content || '';
-    const whatChanges = this.findSection(sections, 'What Changes')?.content || '';
-    
+    const sections = this.parseSections()
+    const why = this.findSection(sections, "Why")?.content || ""
+    const whatChanges = this.findSection(sections, "What Changes")?.content || ""
+
     if (!why) {
-      throw new Error('Change must have a Why section');
-    }
-    
-    if (!whatChanges) {
-      throw new Error('Change must have a What Changes section');
+      throw new Error("Change must have a Why section")
     }
 
-    const deltas = this.parseDeltas(whatChanges);
+    if (!whatChanges) {
+      throw new Error("Change must have a What Changes section")
+    }
+
+    const deltas = this.parseDeltas(whatChanges)
 
     return {
       name,
@@ -74,155 +74,154 @@ export class MarkdownParser {
       whatChanges: whatChanges.trim(),
       deltas,
       metadata: {
-        version: '1.0.0',
-        format: 'openspec-change',
+        version: "1.0.0",
+        format: "openspec-change",
       },
-    };
+    }
   }
 
   protected parseSections(): Section[] {
-    const sections: Section[] = [];
-    const stack: Section[] = [];
-    
+    const sections: Section[] = []
+    const stack: Section[] = []
+
     for (let i = 0; i < this.lines.length; i++) {
-      const line = this.lines[i];
+      const line = this.lines[i]
       if (this.codeFenceLineMask[i]) {
-        continue;
+        continue
       }
-      const headerMatch = line.match(/^(#{1,6})\s+(.+)$/);
-      
+      const headerMatch = line.match(/^(#{1,6})\s+(.+)$/)
+
       if (headerMatch) {
-        const level = headerMatch[1].length;
+        const level = headerMatch[1].length
         // `## Purpose ##` is the same heading as `## Purpose`.
-        const title = stripClosingSequence(headerMatch[2]);
-        const content = this.getContentUntilNextHeader(i + 1, level);
-        
+        const title = stripClosingSequence(headerMatch[2])
+        const content = this.getContentUntilNextHeader(i + 1, level)
+
         const section: Section = {
           level,
           title,
           content,
           children: [],
-        };
+        }
 
         while (stack.length > 0 && stack[stack.length - 1].level >= level) {
-          stack.pop();
+          stack.pop()
         }
 
         if (stack.length === 0) {
-          sections.push(section);
+          sections.push(section)
         } else {
-          stack[stack.length - 1].children.push(section);
+          stack[stack.length - 1].children.push(section)
         }
-        
-        stack.push(section);
+
+        stack.push(section)
       }
     }
-    
-    return sections;
+
+    return sections
   }
 
   protected getContentUntilNextHeader(startLine: number, currentLevel: number): string {
-    const contentLines: string[] = [];
-    
+    const contentLines: string[] = []
+
     for (let i = startLine; i < this.lines.length; i++) {
-      const line = this.lines[i];
-      const headerMatch = this.codeFenceLineMask[i] ? null : line.match(/^(#{1,6})\s+/);
-      
+      const line = this.lines[i]
+      const headerMatch = this.codeFenceLineMask[i] ? null : line.match(/^(#{1,6})\s+/)
+
       if (headerMatch && headerMatch[1].length <= currentLevel) {
-        break;
+        break
       }
-      
-      contentLines.push(line);
+
+      contentLines.push(line)
     }
-    
-    return contentLines.join('\n').trim();
+
+    return contentLines.join("\n").trim()
   }
 
   protected findSection(sections: Section[], title: string): Section | undefined {
     for (const section of sections) {
       if (section.title.toLowerCase() === title.toLowerCase()) {
-        return section;
+        return section
       }
-      const child = this.findSection(section.children, title);
+      const child = this.findSection(section.children, title)
       if (child) {
-        return child;
+        return child
       }
     }
-    return undefined;
+    return undefined
   }
 
   protected parseRequirements(section: Section): Requirement[] {
-    const requirements: Requirement[] = [];
+    const requirements: Requirement[] = []
 
     for (const child of section.children) {
       // Read the requirement text via the shared reader (multi-line, fence- and
       // metadata-aware, with the shared header-title fallback for empty bodies).
-      const text = extractRequirementText(child.title, child.content.split('\n'));
+      const text = extractRequirementText(child.title, child.content.split("\n"))
 
-      const scenarios = this.parseScenarios(child);
+      const scenarios = this.parseScenarios(child)
 
       requirements.push({
         // The name archive matches on, so a JSON reader can cite a requirement
         // the way a MODIFIED or REMOVED header must.
-        name: normalizeRequirementName(child.title.replace(/^Requirement:\s*/i, '')),
+        name: normalizeRequirementName(child.title.replace(/^Requirement:\s*/i, "")),
         text,
         scenarios,
-      });
+      })
     }
 
-    return requirements;
+    return requirements
   }
 
   protected parseScenarios(requirementSection: Section): Scenario[] {
-    const scenarios: Scenario[] = [];
-    
+    const scenarios: Scenario[] = []
+
     for (const scenarioSection of requirementSection.children) {
       // Store the raw text content of the scenario section. A header with no
       // body is not a scenario; the delta counter applies the same rule.
       if (hasScenarioBody(scenarioSection.content)) {
         scenarios.push({
           name: scenarioNameFromHeaderText(scenarioSection.title),
-          rawText: scenarioSection.content
-        });
+          rawText: scenarioSection.content,
+        })
       }
     }
-    
-    return scenarios;
+
+    return scenarios
   }
 
-
   protected parseDeltas(content: string): Delta[] {
-    const deltas: Delta[] = [];
-    const lines = content.split('\n');
-    
+    const deltas: Delta[] = []
+    const lines = content.split("\n")
+
     for (const line of lines) {
       // Match both formats: **spec:** and **spec**:
-      const deltaMatch = line.match(/^\s*-\s*\*\*([^*:]+)(?::\*\*|\*\*:)\s*(.+)$/);
+      const deltaMatch = line.match(/^\s*-\s*\*\*([^*:]+)(?::\*\*|\*\*:)\s*(.+)$/)
       if (deltaMatch) {
-        const specName = deltaMatch[1].trim();
-        const description = deltaMatch[2].trim();
-        
-        let operation: DeltaOperation = 'MODIFIED';
-        const lowerDesc = description.toLowerCase();
-        
+        const specName = deltaMatch[1].trim()
+        const description = deltaMatch[2].trim()
+
+        let operation: DeltaOperation = "MODIFIED"
+        const lowerDesc = description.toLowerCase()
+
         // Use word boundaries to avoid false matches (e.g., "address" matching "add")
         // Check RENAMED first since it's more specific than patterns containing "new"
         if (/\brename(s|d|ing)?\b/.test(lowerDesc) || /\brenamed\s+(to|from)\b/.test(lowerDesc)) {
-          operation = 'RENAMED';
+          operation = "RENAMED"
         } else if (/\badd(s|ed|ing)?\b/.test(lowerDesc) || /\bcreate(s|d|ing)?\b/.test(lowerDesc) || /\bnew\b/.test(lowerDesc)) {
-          operation = 'ADDED';
+          operation = "ADDED"
         } else if (/\bremove(s|d|ing)?\b/.test(lowerDesc) || /\bdelete(s|d|ing)?\b/.test(lowerDesc)) {
-          operation = 'REMOVED';
+          operation = "REMOVED"
         }
-        
+
         deltas.push({
           spec: specName,
           operation,
           description,
-        });
+        })
       }
     }
-    
-    return deltas;
+
+    return deltas
   }
 }

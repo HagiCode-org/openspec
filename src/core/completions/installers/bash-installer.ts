@@ -1,27 +1,27 @@
-import { promises as fs } from 'fs';
-import path from 'path';
-import os from 'os';
-import { FileSystemUtils } from '../../../utils/file-system.js';
-import { InstallationResult } from '../factory.js';
-import { shellSingleQuote } from './shell-quote.js';
+import { promises as fs } from "fs"
+import path from "path"
+import os from "os"
+import { FileSystemUtils } from "../../../utils/file-system.js"
+import { InstallationResult } from "../factory.js"
+import { shellSingleQuote } from "./shell-quote.js"
 
 /**
  * Installer for Bash completion scripts.
  * Supports bash-completion package and standalone installations.
  */
 export class BashInstaller {
-  private readonly homeDir: string;
+  private readonly homeDir: string
 
   /**
    * Markers for .bashrc configuration management
    */
   private readonly BASHRC_MARKERS = {
-    start: '# OPENSPEC:START',
-    end: '# OPENSPEC:END',
-  };
+    start: "# OPENSPEC:START",
+    end: "# OPENSPEC:END",
+  }
 
   constructor(homeDir: string = os.homedir()) {
-    this.homeDir = homeDir;
+    this.homeDir = homeDir
   }
 
   /**
@@ -31,25 +31,25 @@ export class BashInstaller {
    */
   async isBashCompletionInstalled(): Promise<boolean> {
     const paths = [
-      '/usr/share/bash-completion',              // Linux system-wide
-      '/usr/local/share/bash-completion',        // Homebrew Intel (main)
-      '/opt/homebrew/etc/bash_completion.d',     // Homebrew Apple Silicon
-      '/usr/local/etc/bash_completion.d',        // Homebrew Intel (alt path)
-      '/etc/bash_completion.d',                   // Legacy fallback
-    ];
+      "/usr/share/bash-completion", // Linux system-wide
+      "/usr/local/share/bash-completion", // Homebrew Intel (main)
+      "/opt/homebrew/etc/bash_completion.d", // Homebrew Apple Silicon
+      "/usr/local/etc/bash_completion.d", // Homebrew Intel (alt path)
+      "/etc/bash_completion.d", // Legacy fallback
+    ]
 
     for (const p of paths) {
       try {
-        const stat = await fs.stat(p);
+        const stat = await fs.stat(p)
         if (stat.isDirectory()) {
-          return true;
+          return true
         }
       } catch {
         // Continue checking other paths
       }
     }
 
-    return false;
+    return false
   }
 
   /**
@@ -59,10 +59,10 @@ export class BashInstaller {
    */
   async getInstallationPath(): Promise<string> {
     // Try user-local bash-completion directory first
-    const localCompletionDir = path.join(this.homeDir, '.local', 'share', 'bash-completion', 'completions');
+    const localCompletionDir = path.join(this.homeDir, ".local", "share", "bash-completion", "completions")
 
     // For user installation, use local directory
-    return path.join(localCompletionDir, 'openspec');
+    return path.join(localCompletionDir, "openspec")
   }
 
   /**
@@ -74,9 +74,9 @@ export class BashInstaller {
   async isInstalled(): Promise<boolean> {
     try {
       // stat, not access: a directory at the install path is not a script.
-      return (await fs.stat(await this.getInstallationPath())).isFile();
+      return (await fs.stat(await this.getInstallationPath())).isFile()
     } catch {
-      return false;
+      return false
     }
   }
 
@@ -88,15 +88,15 @@ export class BashInstaller {
    */
   async backupExistingFile(targetPath: string): Promise<string | undefined> {
     try {
-      await fs.access(targetPath);
+      await fs.access(targetPath)
       // File exists, create a backup
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const backupPath = `${targetPath}.backup-${timestamp}`;
-      await fs.copyFile(targetPath, backupPath);
-      return backupPath;
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-")
+      const backupPath = `${targetPath}.backup-${timestamp}`
+      await fs.copyFile(targetPath, backupPath)
+      return backupPath
     } catch {
       // File doesn't exist, no backup needed
-      return undefined;
+      return undefined
     }
   }
 
@@ -106,7 +106,7 @@ export class BashInstaller {
    * @returns Path to .bashrc
    */
   private getBashrcPath(): string {
-    return path.join(this.homeDir, '.bashrc');
+    return path.join(this.homeDir, ".bashrc")
   }
 
   /**
@@ -116,15 +116,8 @@ export class BashInstaller {
    * @returns Configuration content
    */
   private generateBashrcConfig(completionsDir: string): string {
-    const quotedDir = shellSingleQuote(completionsDir);
-    return [
-      '# OpenSpec shell completions configuration',
-      `if [ -d ${quotedDir} ]; then`,
-      `  for f in ${quotedDir}/*; do`,
-      '    [ -f "$f" ] && . "$f"',
-      '  done',
-      'fi',
-    ].join('\n');
+    const quotedDir = shellSingleQuote(completionsDir)
+    return ["# OpenSpec shell completions configuration", `if [ -d ${quotedDir} ]; then`, `  for f in ${quotedDir}/*; do`, '    [ -f "$f" ] && . "$f"', "  done", "fi"].join("\n")
   }
 
   /**
@@ -135,33 +128,28 @@ export class BashInstaller {
    */
   async configureBashrc(completionsDir: string): Promise<boolean> {
     // Check if auto-configuration is disabled
-    if (process.env.OPENSPEC_NO_AUTO_CONFIG === '1') {
-      return false;
+    if (process.env.OPENSPEC_NO_AUTO_CONFIG === "1") {
+      return false
     }
 
     try {
-      const bashrcPath = this.getBashrcPath();
-      const config = this.generateBashrcConfig(completionsDir);
+      const bashrcPath = this.getBashrcPath()
+      const config = this.generateBashrcConfig(completionsDir)
 
       // Check write permissions
-      const canWrite = await FileSystemUtils.canWriteFile(bashrcPath);
+      const canWrite = await FileSystemUtils.canWriteFile(bashrcPath)
       if (!canWrite) {
-        return false;
+        return false
       }
 
       // Use marker-based update
-      await FileSystemUtils.updateFileWithMarkers(
-        bashrcPath,
-        config,
-        this.BASHRC_MARKERS.start,
-        this.BASHRC_MARKERS.end
-      );
+      await FileSystemUtils.updateFileWithMarkers(bashrcPath, config, this.BASHRC_MARKERS.start, this.BASHRC_MARKERS.end)
 
-      return true;
+      return true
     } catch (error: any) {
       // Fail gracefully - don't break installation
-      console.debug(`Unable to configure .bashrc for completions: ${error.message}`);
-      return false;
+      console.debug(`Unable to configure .bashrc for completions: ${error.message}`)
+      return false
     }
   }
 
@@ -173,53 +161,53 @@ export class BashInstaller {
    */
   async removeBashrcConfig(): Promise<boolean> {
     try {
-      const bashrcPath = this.getBashrcPath();
+      const bashrcPath = this.getBashrcPath()
 
       // Check if file exists
       try {
-        await fs.access(bashrcPath);
+        await fs.access(bashrcPath)
       } catch {
         // File doesn't exist, nothing to remove
-        return true;
+        return true
       }
 
       // Read file content
-      const content = await fs.readFile(bashrcPath, 'utf-8');
+      const content = await fs.readFile(bashrcPath, "utf-8")
 
       // Check if markers exist
       if (!content.includes(this.BASHRC_MARKERS.start) || !content.includes(this.BASHRC_MARKERS.end)) {
         // Markers don't exist, nothing to remove
-        return true;
+        return true
       }
 
       // Remove content between markers (including markers)
-      const lines = content.split('\n');
-      const startIndex = lines.findIndex((line) => line.trim() === this.BASHRC_MARKERS.start);
-      const endIndex = lines.findIndex((line) => line.trim() === this.BASHRC_MARKERS.end);
+      const lines = content.split("\n")
+      const startIndex = lines.findIndex((line) => line.trim() === this.BASHRC_MARKERS.start)
+      const endIndex = lines.findIndex((line) => line.trim() === this.BASHRC_MARKERS.end)
 
       if (startIndex === -1 || endIndex === -1 || endIndex < startIndex) {
         // Invalid marker placement
-        return false;
+        return false
       }
 
       // Remove lines between markers (inclusive)
-      lines.splice(startIndex, endIndex - startIndex + 1);
+      lines.splice(startIndex, endIndex - startIndex + 1)
 
       // Install puts the block at the top of the file followed by one blank
       // separator line; drop that line too so the file reads as it did before.
       // Everything else, including the file's final newline, is left as is.
-      if (startIndex === 0 && lines.length > 0 && lines[0].trim() === '') {
-        lines.shift();
+      if (startIndex === 0 && lines.length > 0 && lines[0].trim() === "") {
+        lines.shift()
       }
 
       // Write back
-      await fs.writeFile(bashrcPath, lines.join('\n'), 'utf-8');
+      await fs.writeFile(bashrcPath, lines.join("\n"), "utf-8")
 
-      return true;
+      return true
     } catch (error: any) {
       // Fail gracefully
-      console.debug(`Unable to remove .bashrc configuration: ${error.message}`);
-      return false;
+      console.debug(`Unable to remove .bashrc configuration: ${error.message}`)
+      return false
     }
   }
 
@@ -231,79 +219,72 @@ export class BashInstaller {
    */
   async install(completionScript: string): Promise<InstallationResult> {
     try {
-      const targetPath = await this.getInstallationPath();
+      const targetPath = await this.getInstallationPath()
 
       // Check for bash-completion package
-      const hasBashCompletion = await this.isBashCompletionInstalled();
+      const hasBashCompletion = await this.isBashCompletionInstalled()
 
       // Check if already installed with same content
-      let isUpdate = false;
+      let isUpdate = false
       try {
-        const existingContent = await fs.readFile(targetPath, 'utf-8');
+        const existingContent = await fs.readFile(targetPath, "utf-8")
         if (existingContent === completionScript) {
           // Already installed and up to date
           return {
             success: true,
             installedPath: targetPath,
-            message: 'Completion script is already installed (up to date)',
-            instructions: [
-              'The completion script is already installed and up to date.',
-              'If completions are not working, try: exec bash',
-            ],
-          };
+            message: "Completion script is already installed (up to date)",
+            instructions: ["The completion script is already installed and up to date.", "If completions are not working, try: exec bash"],
+          }
         }
         // File exists but content is different - this is an update
-        isUpdate = true;
+        isUpdate = true
       } catch (error: any) {
         // File doesn't exist or can't be read, proceed with installation
-        console.debug(`Unable to read existing completion file at ${targetPath}: ${error.message}`);
+        console.debug(`Unable to read existing completion file at ${targetPath}: ${error.message}`)
       }
 
       if (!(await FileSystemUtils.canWriteFile(targetPath))) {
-        throw new Error(`Path is not writable: ${targetPath}`);
+        throw new Error(`Path is not writable: ${targetPath}`)
       }
 
       // Ensure the directory exists
-      const targetDir = path.dirname(targetPath);
-      await fs.mkdir(targetDir, { recursive: true });
+      const targetDir = path.dirname(targetPath)
+      await fs.mkdir(targetDir, { recursive: true })
 
       // Backup existing file if updating
-      const backupPath = isUpdate ? await this.backupExistingFile(targetPath) : undefined;
+      const backupPath = isUpdate ? await this.backupExistingFile(targetPath) : undefined
 
       // Write the completion script
-      await fs.writeFile(targetPath, completionScript, 'utf-8');
+      await fs.writeFile(targetPath, completionScript, "utf-8")
 
       // Auto-configure .bashrc
-      const bashrcConfigured = await this.configureBashrc(targetDir);
+      const bashrcConfigured = await this.configureBashrc(targetDir)
 
       // Generate instructions if .bashrc wasn't auto-configured
-      const instructions = bashrcConfigured ? undefined : this.generateInstructions(targetPath);
+      const instructions = bashrcConfigured ? undefined : this.generateInstructions(targetPath)
 
       // Collect warnings
-      const warnings: string[] = [];
+      const warnings: string[] = []
       if (!hasBashCompletion) {
         warnings.push(
-          '⚠️  Warning: bash-completion package not detected',
-          '',
-          'The completion script requires bash-completion to function.',
-          'Install it with:',
-          '  brew install bash-completion@2',
-          '',
-          'Then add to your ~/.bash_profile:',
-          '  [[ -r "/opt/homebrew/etc/profile.d/bash_completion.sh" ]] && . "/opt/homebrew/etc/profile.d/bash_completion.sh"'
-        );
+          "⚠️  Warning: bash-completion package not detected",
+          "",
+          "The completion script requires bash-completion to function.",
+          "Install it with:",
+          "  brew install bash-completion@2",
+          "",
+          "Then add to your ~/.bash_profile:",
+          '  [[ -r "/opt/homebrew/etc/profile.d/bash_completion.sh" ]] && . "/opt/homebrew/etc/profile.d/bash_completion.sh"',
+        )
       }
 
       // Determine appropriate message
-      let message: string;
+      let message: string
       if (isUpdate) {
-        message = backupPath
-          ? 'Completion script updated successfully (previous version backed up)'
-          : 'Completion script updated successfully';
+        message = backupPath ? "Completion script updated successfully (previous version backed up)" : "Completion script updated successfully"
       } else {
-        message = bashrcConfigured
-          ? 'Completion script installed and .bashrc configured successfully'
-          : 'Completion script installed successfully for Bash';
+        message = bashrcConfigured ? "Completion script installed and .bashrc configured successfully" : "Completion script installed successfully for Bash"
       }
 
       return {
@@ -314,12 +295,12 @@ export class BashInstaller {
         message,
         instructions,
         warnings: warnings.length > 0 ? warnings : undefined,
-      };
+      }
     } catch (error) {
       return {
         success: false,
         message: `Failed to install completion script: ${error instanceof Error ? error.message : String(error)}`,
-      };
+      }
     }
   }
 
@@ -330,27 +311,27 @@ export class BashInstaller {
    * @returns Array of instruction strings
    */
   private generateInstructions(installedPath: string): string[] {
-    const completionsDir = path.dirname(installedPath);
+    const completionsDir = path.dirname(installedPath)
 
     // Quoted exactly like the auto-configured block: these lines are printed
     // for the user to paste into their own rc file, so an expansion left in
     // them runs on every future shell start.
-    const quotedDir = shellSingleQuote(completionsDir);
+    const quotedDir = shellSingleQuote(completionsDir)
 
     return [
-      'Completion script installed successfully.',
-      '',
-      'To enable completions, add the following to your ~/.bashrc file:',
-      '',
+      "Completion script installed successfully.",
+      "",
+      "To enable completions, add the following to your ~/.bashrc file:",
+      "",
       `  # Source OpenSpec completions`,
       `  if [ -d ${quotedDir} ]; then`,
       `    for f in ${quotedDir}/*; do`,
       '      [ -f "$f" ] && . "$f"',
-      '    done',
-      '  fi',
-      '',
-      'Then restart your shell or run: exec bash',
-    ];
+      "    done",
+      "  fi",
+      "",
+      "Then restart your shell or run: exec bash",
+    ]
   }
 
   /**
@@ -362,33 +343,33 @@ export class BashInstaller {
    */
   async uninstall(options?: { yes?: boolean }): Promise<{ success: boolean; message: string }> {
     try {
-      const targetPath = await this.getInstallationPath();
+      const targetPath = await this.getInstallationPath()
 
       // Check if installed
       try {
-        await fs.access(targetPath);
+        await fs.access(targetPath)
       } catch {
         return {
           success: false,
-          message: 'Completion script is not installed',
-        };
+          message: "Completion script is not installed",
+        }
       }
 
       // Remove the completion script
-      await fs.unlink(targetPath);
+      await fs.unlink(targetPath)
 
       // Remove .bashrc configuration
-      await this.removeBashrcConfig();
+      await this.removeBashrcConfig()
 
       return {
         success: true,
-        message: 'Completion script uninstalled successfully',
-      };
+        message: "Completion script uninstalled successfully",
+      }
     } catch (error) {
       return {
         success: false,
         message: `Failed to uninstall completion script: ${error instanceof Error ? error.message : String(error)}`,
-      };
+      }
     }
   }
 }

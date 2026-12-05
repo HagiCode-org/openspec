@@ -7,11 +7,11 @@
 // Type-only imports: a value import would close a module cycle
 // (command-generation imports this file). Callers resolve the concrete
 // capability and invocation style and pass them in.
-import type { CommandSurfaceCapability } from '../core/command-surface.js';
-import type { CommandInvocation } from '../core/command-generation/invocation.js';
+import type { CommandSurfaceCapability } from "../core/command-surface.js"
+import type { CommandInvocation } from "../core/command-generation/invocation.js"
 // Value import of a pure, dependency-free helper: invocation.ts imports only
 // `path` and a type, so this does not close the cycle the note above guards.
-import { formatCommandInvocation } from '../core/command-generation/invocation.js';
+import { formatCommandInvocation } from "../core/command-generation/invocation.js"
 
 /**
  * Rewrites the canonical `/opsx:<command>` references that command bodies and
@@ -32,15 +32,8 @@ import { formatCommandInvocation } from '../core/command-generation/invocation.j
  * transformCommandInvocations('/opsx:new', { style: 'flat', prefix: '/' }) // '/opsx-new'
  * transformCommandInvocations('/opsx:new', { style: 'flat', prefix: '@' }) // '@opsx-new'
  */
-export function transformCommandInvocations(
-  text: string,
-  invocation: CommandInvocation
-): string {
-  return text.replace(/\/opsx:([a-z-]+)/g, (match, commandId: string) =>
-    commandId in COMMAND_TO_SKILL_NAME
-      ? formatCommandInvocation(invocation, commandId)
-      : match
-  );
+export function transformCommandInvocations(text: string, invocation: CommandInvocation): string {
+  return text.replace(/\/opsx:([a-z-]+)/g, (match, commandId: string) => (commandId in COMMAND_TO_SKILL_NAME ? formatCommandInvocation(invocation, commandId) : match))
 }
 
 /**
@@ -49,20 +42,20 @@ export function transformCommandInvocations(
  * src/core/profile-sync-drift.ts (exported) and src/core/init.ts (local copy).
  */
 const COMMAND_TO_SKILL_NAME: Record<string, string> = {
-  'explore': 'openspec-explore',
-  'new': 'openspec-new-change',
-  'continue': 'openspec-continue-change',
-  'apply': 'openspec-apply-change',
-  'update': 'openspec-update-change',
-  'ff': 'openspec-ff-change',
-  'sync': 'openspec-sync-specs',
-  'archive': 'openspec-archive-change',
-  'bulk-archive': 'openspec-bulk-archive-change',
-  'verify': 'openspec-verify-change',
-  'onboard': 'openspec-onboard',
-  'propose': 'openspec-propose',
-  'router': 'openspec',
-};
+  explore: "openspec-explore",
+  new: "openspec-new-change",
+  continue: "openspec-continue-change",
+  apply: "openspec-apply-change",
+  update: "openspec-update-change",
+  ff: "openspec-ff-change",
+  sync: "openspec-sync-specs",
+  archive: "openspec-archive-change",
+  "bulk-archive": "openspec-bulk-archive-change",
+  verify: "openspec-verify-change",
+  onboard: "openspec-onboard",
+  propose: "openspec-propose",
+  router: "openspec",
+}
 
 /**
  * Tools whose skill invocation uses a non-default prefix. The default is `/`
@@ -71,9 +64,9 @@ const COMMAND_TO_SKILL_NAME: Record<string, string> = {
  * (see docs/supported-tools.md).
  */
 const SKILL_INVOCATION_PREFIX: Record<string, string> = {
-  kimi: '/skill:',
-  codex: '$',
-};
+  kimi: "/skill:",
+  codex: "$",
+}
 
 /**
  * Tools with no documented slash invocation for skills: use automatic
@@ -83,28 +76,28 @@ const SKILL_INVOCATION_PREFIX: Record<string, string> = {
  * Skill references for these tools are spelled as prose ("the openspec-propose
  * skill") so skills-only delivery does not advertise unregistered commands.
  */
-const NATURAL_LANGUAGE_SKILL_TOOLS = new Set<string>(['gsd', 'rovodev', 'codeassistant']);
+const NATURAL_LANGUAGE_SKILL_TOOLS = new Set<string>(["gsd", "rovodev", "codeassistant"])
 
 /**
  * Whether a tool references skills by natural language rather than a slash
  * command (see NATURAL_LANGUAGE_SKILL_TOOLS).
  */
 export function usesNaturalLanguageSkillReferences(toolId: string): boolean {
-  return NATURAL_LANGUAGE_SKILL_TOOLS.has(toolId);
+  return NATURAL_LANGUAGE_SKILL_TOOLS.has(toolId)
 }
 
 function replaceCommandsWithNaturalLanguageSkillReferences(text: string): string {
   return text.replace(/\/opsx:([a-z-]+)/g, (match, commandId: string) => {
-    const skillName = COMMAND_TO_SKILL_NAME[commandId];
-    return skillName === undefined ? match : `the ${skillName} skill`;
-  });
+    const skillName = COMMAND_TO_SKILL_NAME[commandId]
+    return skillName === undefined ? match : `the ${skillName} skill`
+  })
 }
 
 function replaceCommandsWithSkillReferences(text: string, prefix: string): string {
   return text.replace(/\/opsx:([a-z-]+)/g, (match, commandId: string) => {
-    const skillName = COMMAND_TO_SKILL_NAME[commandId];
-    return skillName === undefined ? match : `${prefix}${skillName}`;
-  });
+    const skillName = COMMAND_TO_SKILL_NAME[commandId]
+    return skillName === undefined ? match : `${prefix}${skillName}`
+  })
 }
 
 /**
@@ -113,11 +106,9 @@ function replaceCommandsWithSkillReferences(text: string, prefix: string): strin
  */
 export function transformToCodexCompatibleSkillReferences(text: string): string {
   return text.replace(/\/opsx:([a-z-]+)/g, (match, commandId: string) => {
-    const skillName = COMMAND_TO_SKILL_NAME[commandId];
-    return skillName === undefined
-      ? match
-      : `$${skillName} (Codex) or /${skillName} (other agents)`;
-  });
+    const skillName = COMMAND_TO_SKILL_NAME[commandId]
+    return skillName === undefined ? match : `$${skillName} (Codex) or /${skillName} (other agents)`
+  })
 }
 
 /**
@@ -127,7 +118,7 @@ export function transformToCodexCompatibleSkillReferences(text: string): string 
  * by asking), so the name alone is the one form that is right in all of them.
  */
 export function transformToSharedSkillReferences(text: string): string {
-  return replaceCommandsWithSkillReferences(text, '');
+  return replaceCommandsWithSkillReferences(text, "")
 }
 
 /**
@@ -148,7 +139,7 @@ export function transformToSharedSkillReferences(text: string): string {
  * transformToSkillReferences('Use /opsx:archive next') // returns 'Use /openspec-archive-change next'
  */
 export function transformToSkillReferences(text: string): string {
-  return replaceCommandsWithSkillReferences(text, '/');
+  return replaceCommandsWithSkillReferences(text, "/")
 }
 
 /**
@@ -163,13 +154,13 @@ export function transformToSkillReferences(text: string): string {
  */
 export function getSkillReferenceTransformer(toolId: string): (text: string) => string {
   if (usesNaturalLanguageSkillReferences(toolId)) {
-    return replaceCommandsWithNaturalLanguageSkillReferences;
+    return replaceCommandsWithNaturalLanguageSkillReferences
   }
-  const prefix = SKILL_INVOCATION_PREFIX[toolId];
+  const prefix = SKILL_INVOCATION_PREFIX[toolId]
   if (prefix === undefined) {
-    return transformToSkillReferences;
+    return transformToSkillReferences
   }
-  return (text: string) => replaceCommandsWithSkillReferences(text, prefix);
+  return (text: string) => replaceCommandsWithSkillReferences(text, prefix)
 }
 
 /**
@@ -188,11 +179,9 @@ export function getSkillReferenceTransformer(toolId: string): (text: string) => 
  */
 export function getTransformerForTool(
   toolId: string,
-  _delivery: 'both' | 'skills' | 'commands',
+  _delivery: "both" | "skills" | "commands",
   _capability: CommandSurfaceCapability,
-  _invocation: CommandInvocation | undefined
+  _invocation: CommandInvocation | undefined,
 ): ((text: string) => string) | undefined {
-  return toolId === 'codex'
-    ? transformToCodexCompatibleSkillReferences
-    : getSkillReferenceTransformer(toolId);
+  return toolId === "codex" ? transformToCodexCompatibleSkillReferences : getSkillReferenceTransformer(toolId)
 }

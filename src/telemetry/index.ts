@@ -19,20 +19,20 @@
  * policies such as pnpm's `minimumReleaseAge` rejected the freshly published
  * versions and broke installs (#1390).
  */
-import { randomUUID } from 'crypto';
-import { getGlobalConfig, isGlobalConfigUnreadable } from '../core/global-config.js';
-import { isCiEnvironment } from '../utils/ci.js';
-import { getTelemetryConfig, updateTelemetryConfig } from './config.js';
-import { isTelemetryOptedOutByEnv } from './opt-out.js';
+import { randomUUID } from "crypto"
+import { getGlobalConfig, isGlobalConfigUnreadable } from "../core/global-config.js"
+import { isCiEnvironment } from "../utils/ci.js"
+import { getTelemetryConfig, updateTelemetryConfig } from "./config.js"
+import { isTelemetryOptedOutByEnv } from "./opt-out.js"
 
 // PostHog API key - public key for client-side analytics
 // This is safe to embed as it only allows sending events, not reading data
-const POSTHOG_API_KEY = 'phc_Hthu8YvaIJ9QaFKyTG4TbVwkbd5ktcAFzVTKeMmoW2g';
+const POSTHOG_API_KEY = "phc_Hthu8YvaIJ9QaFKyTG4TbVwkbd5ktcAFzVTKeMmoW2g"
 // Using reverse proxy to avoid ad blockers and keep traffic on our domain
-const POSTHOG_HOST = 'https://edge.openspec.dev';
-const TELEMETRY_REQUEST_TIMEOUT_MS = 1000;
+const POSTHOG_HOST = "https://edge.openspec.dev"
+const TELEMETRY_REQUEST_TIMEOUT_MS = 1000
 
-let anonymousId: string | null = null;
+let anonymousId: string | null = null
 
 /**
  * Requests started by trackCommand and not yet settled, so shutdown can
@@ -40,25 +40,25 @@ let anonymousId: string | null = null;
  * time-bounded, so awaiting them cannot stall exit for more than the
  * request timeout.
  */
-const pendingEvents = new Set<Promise<void>>();
+const pendingEvents = new Set<Promise<void>>()
 
 async function safeTelemetryFetch(url: string, options: RequestInit): Promise<Response> {
   try {
-    const response = await fetch(url, options);
+    const response = await fetch(url, options)
     // Telemetry never reads the body, but undici keeps the connection
     // occupied until the body is consumed or canceled — dispose of it on
     // every path so no socket outlives shutdown().
     if (response.body) {
-      await response.body.cancel();
+      await response.body.cancel()
     }
     if (response.ok) {
-      return response;
+      return response
     }
   } catch {
     // Silent failure - telemetry should never surface network noise
   }
 
-  return new Response(null, { status: 204 });
+  return new Response(null, { status: 204 })
 }
 
 /**
@@ -80,26 +80,26 @@ export function isTelemetryEnabled(): boolean {
   // tolerantly (see opt-out.ts): an opt-out that only worked for one exact
   // spelling would leave users tracked who believe they are not.
   if (isTelemetryOptedOutByEnv()) {
-    return false;
+    return false
   }
 
   // Auto-disable in CI environments (providers use true/1/yes/…)
   if (isCiEnvironment()) {
-    return false;
+    return false
   }
 
   // Global config opt-out (env/CI remain hard overrides above)
   if (getGlobalConfig().telemetry?.enabled === false) {
-    return false;
+    return false
   }
 
   // A config file that cannot be parsed reads as defaults, which carry no
   // opt-out, but the file itself may hold one. Unknown is not consent.
   if (isGlobalConfigUnreadable()) {
-    return false;
+    return false
   }
 
-  return true;
+  return true
 }
 
 /**
@@ -109,20 +109,20 @@ export function isTelemetryEnabled(): boolean {
 export async function getOrCreateAnonymousId(): Promise<string> {
   // Return cached value if available
   if (anonymousId) {
-    return anonymousId;
+    return anonymousId
   }
 
   // Try to load from config
-  const config = await getTelemetryConfig();
+  const config = await getTelemetryConfig()
   if (config.anonymousId) {
-    anonymousId = config.anonymousId;
-    return anonymousId;
+    anonymousId = config.anonymousId
+    return anonymousId
   }
 
   // Generate new UUID and persist
-  anonymousId = randomUUID();
-  await updateTelemetryConfig({ anonymousId });
-  return anonymousId;
+  anonymousId = randomUUID()
+  await updateTelemetryConfig({ anonymousId })
+  return anonymousId
 }
 
 /**
@@ -134,24 +134,24 @@ function sendEvent(distinctId: string, event: string, properties: Record<string,
     api_key: POSTHOG_API_KEY,
     batch: [
       {
-        type: 'capture',
+        type: "capture",
         event,
         distinct_id: distinctId,
         properties,
         timestamp: new Date().toISOString(),
       },
     ],
-  });
+  })
 
   const request = safeTelemetryFetch(`${POSTHOG_HOST}/batch/`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    method: "POST",
+    headers: { "content-type": "application/json" },
     body,
     signal: AbortSignal.timeout(TELEMETRY_REQUEST_TIMEOUT_MS),
-  }).then(() => undefined);
+  }).then(() => undefined)
 
-  pendingEvents.add(request);
-  void request.finally(() => pendingEvents.delete(request));
+  pendingEvents.add(request)
+  void request.finally(() => pendingEvents.delete(request))
 }
 
 /**
@@ -162,7 +162,7 @@ function sendEvent(distinctId: string, event: string, properties: Record<string,
  */
 export async function trackCommand(commandName: string, version: string): Promise<void> {
   if (!isTelemetryEnabled()) {
-    return;
+    return
   }
 
   try {
@@ -171,17 +171,17 @@ export async function trackCommand(commandName: string, version: string): Promis
     // are all --json it may never have appeared — so nothing is sent, and no
     // anonymous id is created, until the notice has actually been shown.
     if (!(await getTelemetryConfig()).noticeSeen) {
-      return;
+      return
     }
 
-    const userId = await getOrCreateAnonymousId();
+    const userId = await getOrCreateAnonymousId()
 
-    sendEvent(userId, 'command_executed', {
+    sendEvent(userId, "command_executed", {
       command: commandName,
       version: version,
-      surface: 'cli',
+      surface: "cli",
       $ip: null, // Explicitly disable IP tracking
-    });
+    })
   } catch {
     // Silent failure - telemetry should never break CLI
   }
@@ -190,34 +190,30 @@ export async function trackCommand(commandName: string, version: string): Promis
 /**
  * Show first-run telemetry notice if not already seen.
  */
-export async function maybeShowTelemetryNotice(
-  options: { silent?: boolean } = {}
-): Promise<void> {
+export async function maybeShowTelemetryNotice(options: { silent?: boolean } = {}): Promise<void> {
   if (!isTelemetryEnabled()) {
-    return;
+    return
   }
 
   try {
-    const config = await getTelemetryConfig();
+    const config = await getTelemetryConfig()
     if (config.noticeSeen) {
-      return;
+      return
     }
 
     // In --json mode the notice would pollute stdout and break parsers, so
     // defer it: skip the notice AND leave noticeSeen unset so the disclosure
     // still appears on the user's first later non-JSON run.
     if (options.silent) {
-      return;
+      return
     }
 
     // Display notice on stderr, not stdout: stdout is reserved for command
     // output (raw passthrough text, JSON, etc.) and must stay parser/pipe-safe.
-    console.error(
-      'Note: OpenSpec collects anonymous usage stats. Opt out: OPENSPEC_TELEMETRY=0 or openspec config set telemetry.enabled false'
-    );
+    console.error("Note: OpenSpec collects anonymous usage stats. Opt out: OPENSPEC_TELEMETRY=0 or openspec config set telemetry.enabled false")
 
     // Mark as seen
-    await updateTelemetryConfig({ noticeSeen: true });
+    await updateTelemetryConfig({ noticeSeen: true })
   } catch {
     // Silent failure - telemetry should never break CLI
   }
@@ -229,14 +225,14 @@ export async function maybeShowTelemetryNotice(
  */
 export async function shutdown(): Promise<void> {
   if (pendingEvents.size === 0) {
-    return;
+    return
   }
 
   try {
-    await Promise.allSettled([...pendingEvents]);
+    await Promise.allSettled(pendingEvents)
   } catch {
     // Silent failure - telemetry should never break CLI exit
   } finally {
-    pendingEvents.clear();
+    pendingEvents.clear()
   }
 }

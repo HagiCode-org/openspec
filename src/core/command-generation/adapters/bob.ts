@@ -5,9 +5,9 @@
  * Commands are stored in .bob/commands/ directory.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * Bob Shell adapter for command generation.
@@ -19,10 +19,10 @@ import { escapeYamlValue } from '../yaml.js';
  * command references to that form before this adapter formats it.
  */
 export const bobAdapter: ToolCommandAdapter = {
-  toolId: 'bob',
+  toolId: "bob",
 
   getFilePath(commandId: string): string {
-    return path.join('.bob', 'commands', `opsx-${commandId}.md`);
+    return path.join(".bob", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -32,6 +32,6 @@ argument-hint: command arguments
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

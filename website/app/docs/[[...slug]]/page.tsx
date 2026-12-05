@@ -1,17 +1,10 @@
-import { getPageImage, getPageMarkdownUrl, source } from '@/lib/source';
-import {
-  DocsBody,
-  DocsDescription,
-  DocsPage,
-  DocsTitle,
-  MarkdownCopyButton,
-  ViewOptionsPopover,
-} from 'fumadocs-ui/layouts/notebook/page';
-import { notFound } from 'next/navigation';
-import { getMDXComponents } from '@/components/mdx';
-import type { Metadata } from 'next';
-import { createRelativeLink } from 'fumadocs-ui/mdx';
-import { gitConfig } from '@/lib/shared';
+import { getPageImage, getPageMarkdownUrl, source } from "@/lib/source"
+import { DocsBody, DocsDescription, DocsPage, DocsTitle, MarkdownCopyButton, ViewOptionsPopover } from "fumadocs-ui/layouts/notebook/page"
+import { notFound } from "next/navigation"
+import { getMDXComponents } from "@/components/mdx"
+import type { Metadata } from "next"
+import { createRelativeLink } from "fumadocs-ui/mdx"
+import { gitConfig } from "@/lib/shared"
 
 // TEMPORARY (2026-08-21): the Overview page (the docs index, served at /docs)
 // is pulled from docs.sync.config.mjs while it's rewritten, so there is no
@@ -19,11 +12,11 @@ import { gitConfig } from '@/lib/shared';
 // meta-refresh page is the fallback for local dev and the static export (which
 // can't issue HTTP redirects), mirroring app/page.tsx. Remove this constant,
 // the two uses below, and the `{ slug: [] }` param once the Overview is back.
-const TEMP_DOCS_INDEX_REDIRECT = '/docs/installation';
+const TEMP_DOCS_INDEX_REDIRECT = "/docs/installation"
 
-export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
-  const params = await props.params;
-  const page = source.getPage(params.slug);
+export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
+  const params = await props.params
+  const page = source.getPage(params.slug)
   if (!page) {
     if (!params.slug?.length) {
       return (
@@ -33,29 +26,23 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
             Redirecting to <a href={TEMP_DOCS_INDEX_REDIRECT}>installation</a>…
           </p>
         </>
-      );
+      )
     }
-    notFound();
+    notFound()
   }
 
-  const MDX = page.data.body;
-  const markdownUrl = getPageMarkdownUrl(page).url;
+  const MDX = page.data.body
+  const markdownUrl = getPageMarkdownUrl(page).url
 
   return (
-    <DocsPage
-      toc={page.data.toc}
-      full={page.data.full}
-      breadcrumb={{ enabled: true, includeRoot: false, includePage: false }}
-    >
+    <DocsPage toc={page.data.toc} full={page.data.full} breadcrumb={{ enabled: true, includeRoot: false, includePage: false }}>
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <div className="flex flex-row gap-2 items-center border-b pb-6">
         <MarkdownCopyButton markdownUrl={markdownUrl} />
         <ViewOptionsPopover
           markdownUrl={markdownUrl}
-          githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/${
-            page.data.githubSource ?? `website/content/docs/${page.path}`
-          }`}
+          githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/${page.data.githubSource ?? `website/content/docs/${page.path}`}`}
         />
       </div>
       <DocsBody>
@@ -67,24 +54,24 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
         />
       </DocsBody>
     </DocsPage>
-  );
+  )
 }
 
 export async function generateStaticParams() {
-  const params: { slug: string[] }[] = source.generateParams();
+  const params: { slug: string[] }[] = source.generateParams()
   // TEMPORARY: emit /docs even without an index page so the static export
   // carries the meta-refresh fallback above.
-  if (!params.some((p) => !p.slug?.length)) params.push({ slug: [] });
-  return params;
+  if (!params.some((p) => !p.slug?.length)) params.push({ slug: [] })
+  return params
 }
 
-export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): Promise<Metadata> {
-  const params = await props.params;
-  const page = source.getPage(params.slug);
+export async function generateMetadata(props: PageProps<"/docs/[[...slug]]">): Promise<Metadata> {
+  const params = await props.params
+  const page = source.getPage(params.slug)
   if (!page) {
     // TEMPORARY: metadata for the /docs redirect fallback (see Page above).
-    if (!params.slug?.length) return { title: 'Documentation', robots: { index: false } };
-    notFound();
+    if (!params.slug?.length) return { title: "Documentation", robots: { index: false } }
+    notFound()
   }
 
   return {
@@ -93,5 +80,5 @@ export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): P
     openGraph: {
       images: getPageImage(page).url,
     },
-  };
+  }
 }

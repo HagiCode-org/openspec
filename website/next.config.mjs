@@ -1,11 +1,11 @@
-import { createMDX } from 'fumadocs-mdx/next';
+import { createMDX } from "fumadocs-mdx/next"
 
-const withMDX = createMDX();
+const withMDX = createMDX()
 
 /** @type {import('next').NextConfig} */
 const config = {
   // Static HTML export — the `out/` directory deploys directly to Cloudflare Pages.
-  output: 'export',
+  output: "export",
   // Static export has no Image Optimization API; serve images as-is. Required
   // for the diagram images the docs pipeline embeds via next/image.
   images: { unoptimized: true },
@@ -15,6 +15,6 @@ const config = {
   turbopack: {
     root: import.meta.dirname,
   },
-};
+}
 
-export default withMDX(config);
+export default withMDX(config)

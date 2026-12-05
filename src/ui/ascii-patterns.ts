@@ -5,19 +5,17 @@
 
 // Detect if full Unicode is supported
 const supportsUnicode =
-  process.platform !== 'win32' ||
+  process.platform !== "win32" ||
   !!process.env.WT_SESSION || // Windows Terminal
-  !!process.env.TERM_PROGRAM; // Modern terminal
+  !!process.env.TERM_PROGRAM // Modern terminal
 
 // Character set based on Unicode support
 // Block characters for pixel-art aesthetic
-const CHARS = supportsUnicode
-  ? { full: '██', dim: '░░', empty: '  ' }
-  : { full: '##', dim: '++', empty: '  ' };
+const CHARS = supportsUnicode ? { full: "██", dim: "░░", empty: "  " } : { full: "##", dim: "++", empty: "  " }
 
-const _ = CHARS.empty;
-const F = CHARS.full;
-const D = CHARS.dim;
+const _ = CHARS.empty
+const F = CHARS.full
+const D = CHARS.dim
 
 /**
  * Welcome animation frames - OpenSpec logo building from center
@@ -134,4 +132,4 @@ export const WELCOME_ANIMATION = {
       `${_}${_}${_}${_}${F}${F}${_}${_}`,
     ],
   ],
-};
+}

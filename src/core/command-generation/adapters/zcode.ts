@@ -7,9 +7,9 @@
  * Frontmatter: name, description, category, tags
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue, formatTagsArray } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue, formatTagsArray } from "../yaml.js"
 
 /**
  * ZCode adapter for command generation.
@@ -17,10 +17,10 @@ import { escapeYamlValue, formatTagsArray } from '../yaml.js';
  * Frontmatter: name, description, category, tags
  */
 export const zcodeAdapter: ToolCommandAdapter = {
-  toolId: 'zcode',
+  toolId: "zcode",
 
   getFilePath(commandId: string): string {
-    return path.join('.zcode', 'commands', 'opsx', `${commandId}.md`);
+    return path.join(".zcode", "commands", "opsx", `${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -32,6 +32,6 @@ tags: ${formatTagsArray(content.tags)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

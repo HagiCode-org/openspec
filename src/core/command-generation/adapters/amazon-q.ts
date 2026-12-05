@@ -4,9 +4,9 @@
  * Formats commands for Amazon Q Developer following its frontmatter specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * Amazon Q adapter for command generation.
@@ -18,13 +18,13 @@ import { escapeYamlValue } from '../yaml.js';
  * https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/command-line-prompts.html
  */
 export const amazonQAdapter: ToolCommandAdapter = {
-  toolId: 'amazon-q',
+  toolId: "amazon-q",
 
   getFilePath(commandId: string): string {
-    return path.join('.amazonq', 'prompts', `opsx-${commandId}.md`);
+    return path.join(".amazonq", "prompts", `opsx-${commandId}.md`)
   },
 
-  invocationPrefix: '@',
+  invocationPrefix: "@",
 
   formatFile(content: CommandContent): string {
     return `---
@@ -32,6 +32,6 @@ description: ${escapeYamlValue(content.description)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

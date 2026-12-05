@@ -11,14 +11,14 @@
 
 // Re-exported so existing importers keep working; the single implementation
 // lives in code-fence.ts.
-export { buildCodeFenceMask } from './code-fence.js';
-import { buildCodeFenceMask } from './code-fence.js';
+export { buildCodeFenceMask } from "./code-fence.js"
+import { buildCodeFenceMask } from "./code-fence.js"
 
 /** Lines that look like `**ID**: ...` / `**Priority**: ...` metadata. */
-const METADATA_LINE = /^\*\*[^*]+\*\*:/;
+const METADATA_LINE = /^\*\*[^*]+\*\*:/
 
 /** Any markdown header line — the boundary where a requirement body ends. */
-const HEADER_LINE = /^#{1,6}\s/;
+const HEADER_LINE = /^#{1,6}\s/
 
 /**
  * A level-4 header. Deliberately matches ANY `####` header, not only
@@ -28,10 +28,10 @@ const HEADER_LINE = /^#{1,6}\s/;
  * keep both paths on it rather than reintroducing a separate `Scenario:` regex.
  * A header alone is not yet a scenario on either path: see hasScenarioBody.
  */
-export const SCENARIO_HEADER = /^####\s+/;
+export const SCENARIO_HEADER = /^####\s+/
 
 /** A header at scenario level or above (`#` to `####`): where a scenario body ends. */
-const SCENARIO_BODY_END = /^#{1,4}\s/;
+const SCENARIO_BODY_END = /^#{1,4}\s/
 
 /**
  * Whether a scenario's body has content. The spec path
@@ -41,7 +41,7 @@ const SCENARIO_BODY_END = /^#{1,4}\s/;
  * it validates the rebuilt spec.
  */
 export function hasScenarioBody(body: string): boolean {
-  return body.trim().length > 0;
+  return body.trim().length > 0
 }
 
 /**
@@ -50,7 +50,7 @@ export function hasScenarioBody(body: string): boolean {
  * and reject identical text.
  */
 export function containsShallOrMust(text: string): boolean {
-  return /\b(SHALL|MUST)\b/.test(text);
+  return /\b(SHALL|MUST)\b/.test(text)
 }
 
 /**
@@ -68,25 +68,25 @@ export function containsShallOrMust(text: string): boolean {
  * full.
  */
 export function extractRequirementBody(bodyLines: string[]): string {
-  const mask = buildCodeFenceMask(bodyLines);
-  const captured: string[] = [];
-  const metadata: string[] = [];
+  const mask = buildCodeFenceMask(bodyLines)
+  const captured: string[] = []
+  const metadata: string[] = []
 
   for (let i = 0; i < bodyLines.length; i++) {
-    if (mask[i]) continue; // inside a fenced code block
-    const line = bodyLines[i];
-    if (HEADER_LINE.test(line)) break; // first scenario or stray divider
-    const trimmed = line.trim();
-    if (trimmed.length === 0) continue; // blank
+    if (mask[i]) continue // inside a fenced code block
+    const line = bodyLines[i]
+    if (HEADER_LINE.test(line)) break // first scenario or stray divider
+    const trimmed = line.trim()
+    if (trimmed.length === 0) continue // blank
     if (METADATA_LINE.test(trimmed)) {
-      metadata.push(trimmed); // **ID**: / **Priority**: ...
-      continue;
+      metadata.push(trimmed) // **ID**: / **Priority**: ...
+      continue
     }
-    captured.push(trimmed);
+    captured.push(trimmed)
   }
 
-  if (captured.length > 0) return captured.join('\n');
-  return metadata.join('\n'); // metadata-only body: the metadata IS the body
+  if (captured.length > 0) return captured.join("\n")
+  return metadata.join("\n") // metadata-only body: the metadata IS the body
 }
 
 /**
@@ -98,7 +98,7 @@ export function extractRequirementBody(bodyLines: string[]): string {
  * body-keyword hint.
  */
 export function extractRequirementText(headerTitle: string, bodyLines: string[]): string {
-  return extractRequirementBody(bodyLines) || headerTitle.trim();
+  return extractRequirementBody(bodyLines) || headerTitle.trim()
 }
 
 /**
@@ -107,7 +107,7 @@ export function extractRequirementText(headerTitle: string, bodyLines: string[])
  * example is not a real scenario and is not counted.
  */
 export function countScenarios(bodyLines: string[]): number {
-  return readScenarioBodies(bodyLines).filter(hasScenarioBody).length;
+  return readScenarioBodies(bodyLines).filter(hasScenarioBody).length
 }
 
 /**
@@ -119,15 +119,15 @@ export function countScenarios(bodyLines: string[]): number {
  * for the same reason. Bold is `**` or `__`; the bare pattern cannot catch
  * `__WHEN__`, because `_` is a word character and `\b` never fires beside it.
  */
-const BOLD_TRIGGER_STEP = /(?:\*\*|__)(?:WHEN|GIVEN):?(?:\*\*|__)/i;
-const BARE_TRIGGER_STEP = /\b(?:WHEN|GIVEN)\b/;
-const BOLD_OUTCOME_STEP = /(?:\*\*|__)THEN:?(?:\*\*|__)/i;
-const BARE_OUTCOME_STEP = /\bTHEN\b/;
+const BOLD_TRIGGER_STEP = /(?:\*\*|__)(?:WHEN|GIVEN):?(?:\*\*|__)/i
+const BARE_TRIGGER_STEP = /\b(?:WHEN|GIVEN)\b/
+const BOLD_OUTCOME_STEP = /(?:\*\*|__)THEN:?(?:\*\*|__)/i
+const BARE_OUTCOME_STEP = /\bTHEN\b/
 
 /** The two halves of a scenario, as carried by its non-fenced body lines. */
 export interface ScenarioStepCoverage {
-  hasTrigger: boolean;
-  hasOutcome: boolean;
+  hasTrigger: boolean
+  hasOutcome: boolean
 }
 
 /**
@@ -139,24 +139,24 @@ export interface ScenarioStepCoverage {
  * `extractRequirementBody` applies to requirement text.
  */
 export function scenarioStepCoverage(scenarioRaw: string): ScenarioStepCoverage {
-  const lines = scenarioRaw.replace(/\r\n?/g, '\n').split('\n');
-  const mask = buildCodeFenceMask(lines);
-  let hasTrigger = false;
-  let hasOutcome = false;
+  const lines = scenarioRaw.replace(/\r\n?/g, "\n").split("\n")
+  const mask = buildCodeFenceMask(lines)
+  let hasTrigger = false
+  let hasOutcome = false
   // Line 0 is the scenario's own header: a keyword in the title
   // (`#### Scenario: What happens THEN`) is a name, not a step.
   for (let i = 1; i < lines.length; i++) {
-    if (mask[i]) continue;
-    const line = lines[i];
-    if (BOLD_TRIGGER_STEP.test(line) || BARE_TRIGGER_STEP.test(line)) hasTrigger = true;
-    if (BOLD_OUTCOME_STEP.test(line) || BARE_OUTCOME_STEP.test(line)) hasOutcome = true;
+    if (mask[i]) continue
+    const line = lines[i]
+    if (BOLD_TRIGGER_STEP.test(line) || BARE_TRIGGER_STEP.test(line)) hasTrigger = true
+    if (BOLD_OUTCOME_STEP.test(line) || BARE_OUTCOME_STEP.test(line)) hasOutcome = true
   }
-  return { hasTrigger, hasOutcome };
+  return { hasTrigger, hasOutcome }
 }
 
 /** Count the `#### ` headers in a requirement block that have no body under them. */
 export function countEmptyScenarios(bodyLines: string[]): number {
-  return readScenarioBodies(bodyLines).filter((body) => !hasScenarioBody(body)).length;
+  return readScenarioBodies(bodyLines).filter((body) => !hasScenarioBody(body)).length
 }
 
 /**
@@ -165,13 +165,13 @@ export function countEmptyScenarios(bodyLines: string[]): number {
  * fenced block or a deeper `#####` header is part of it.
  */
 function readScenarioBodies(bodyLines: string[]): string[] {
-  const mask = buildCodeFenceMask(bodyLines);
-  const bodies: string[] = [];
+  const mask = buildCodeFenceMask(bodyLines)
+  const bodies: string[] = []
   for (let i = 0; i < bodyLines.length; i++) {
-    if (mask[i] || !SCENARIO_HEADER.test(bodyLines[i])) continue;
-    let end = i + 1;
-    while (end < bodyLines.length && (mask[end] || !SCENARIO_BODY_END.test(bodyLines[end]))) end++;
-    bodies.push(bodyLines.slice(i + 1, end).join('\n'));
+    if (mask[i] || !SCENARIO_HEADER.test(bodyLines[i])) continue
+    let end = i + 1
+    while (end < bodyLines.length && (mask[end] || !SCENARIO_BODY_END.test(bodyLines[end]))) end++
+    bodies.push(bodyLines.slice(i + 1, end).join("\n"))
   }
-  return bodies;
+  return bodies
 }

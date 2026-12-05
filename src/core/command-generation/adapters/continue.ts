@@ -4,9 +4,9 @@
  * Formats commands for Continue following its .prompt specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * Continue adapter for command generation.
@@ -14,10 +14,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Frontmatter: name, description, invokable
  */
 export const continueAdapter: ToolCommandAdapter = {
-  toolId: 'continue',
+  toolId: "continue",
 
   getFilePath(commandId: string): string {
-    return path.join('.continue', 'prompts', `opsx-${commandId}.prompt`);
+    return path.join(".continue", "prompts", `opsx-${commandId}.prompt`)
   },
 
   formatFile(content: CommandContent): string {
@@ -32,6 +32,6 @@ invokable: true
 This workflow prompt is already active. Follow its instructions directly. Do not call a tool named after this workflow.
 
 ${content.body}
-`;
+`
   },
-};
+}

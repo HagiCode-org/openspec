@@ -4,10 +4,10 @@
  * Formats commands for Claude Code following its frontmatter specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue, formatTagsArray } from '../yaml.js';
-import { OPENSPEC_CLI_ALLOWED_TOOLS } from '../../shared/allowed-tools.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue, formatTagsArray } from "../yaml.js"
+import { OPENSPEC_CLI_ALLOWED_TOOLS } from "../../shared/allowed-tools.js"
 
 /**
  * Claude Code adapter for command generation.
@@ -15,10 +15,10 @@ import { OPENSPEC_CLI_ALLOWED_TOOLS } from '../../shared/allowed-tools.js';
  * Frontmatter: name, description, allowed-tools, category, tags
  */
 export const claudeAdapter: ToolCommandAdapter = {
-  toolId: 'claude',
+  toolId: "claude",
 
   getFilePath(commandId: string): string {
-    return path.join('.claude', 'commands', 'opsx', `${commandId}.md`);
+    return path.join(".claude", "commands", "opsx", `${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -31,6 +31,6 @@ tags: ${formatTagsArray(content.tags)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

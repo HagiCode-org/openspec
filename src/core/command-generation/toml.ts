@@ -6,7 +6,7 @@
  * Control characters (C0 except tab/newline/carriage return, plus DEL) are
  * invalid inside TOML strings and must be written as escapes.
  */
-const TOML_CONTROL_CHARS = new RegExp('[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]', 'g');
+const TOML_CONTROL_CHARS = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]", "g")
 
 /**
  * TOML basic strings are escape-active: a backslash or double quote in the
@@ -15,12 +15,12 @@ const TOML_CONTROL_CHARS = new RegExp('[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u
  */
 export function escapeTomlBasicString(value: string): string {
   return value
-    .replace(/\\/g, '\\\\')
+    .replace(/\\/g, "\\\\")
     .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n')
-    .replace(/\r/g, '\\r')
-    .replace(/\t/g, '\\t')
-    .replace(TOML_CONTROL_CHARS, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+    .replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r")
+    .replace(/\t/g, "\\t")
+    .replace(TOML_CONTROL_CHARS, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
 }
 
 /**
@@ -33,9 +33,9 @@ export function escapeTomlBasicString(value: string): string {
  */
 export function escapeTomlMultilineBasicString(value: string): string {
   return value
-    .replace(/\r\n/g, '\n')
-    .replace(/\\/g, '\\\\')
+    .replace(/\r\n/g, "\n")
+    .replace(/\\/g, "\\\\")
     .replace(/"""/g, '""\\"')
-    .replace(/\r/g, '\\r')
-    .replace(TOML_CONTROL_CHARS, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+    .replace(/\r/g, "\\r")
+    .replace(TOML_CONTROL_CHARS, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
 }

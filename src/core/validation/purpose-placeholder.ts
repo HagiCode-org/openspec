@@ -1,5 +1,5 @@
-import { buildCodeFenceMask } from '../parsers/code-fence.js';
-import { PURPOSE_PLACEHOLDER_PREFIX, PURPOSE_PLACEHOLDER_SUFFIX } from './constants.js';
+import { buildCodeFenceMask } from "../parsers/code-fence.js"
+import { PURPOSE_PLACEHOLDER_PREFIX, PURPOSE_PLACEHOLDER_SUFFIX } from "./constants.js"
 
 /**
  * Detects a `## Purpose` that is still a placeholder, rather than one somebody
@@ -35,7 +35,7 @@ import { PURPOSE_PLACEHOLDER_PREFIX, PURPOSE_PLACEHOLDER_SUFFIX } from './consta
 
 export interface PurposePlaceholderIssue {
   /** 1-based line of the placeholder text, when it can be located. */
-  line?: number;
+  line?: number
 }
 
 /**
@@ -57,20 +57,17 @@ export interface PurposePlaceholderIssue {
  * keeps the lowercase forms an agent really does leave behind - `todo - write
  * this later`, `tbd.` - reported, without reading a Spanish sentence as one.
  */
-const WORD_END = '(?![\\p{L}\\p{N}\\p{M}_])';
-const MARKER_PUNCTUATION = '(?=[ \\t]*(?:$|\\n|[:\\-\u2013\u2014.,;()\\[\\]{}]))';
+const WORD_END = "(?![\\p{L}\\p{N}\\p{M}_])"
+const MARKER_PUNCTUATION = "(?=[ \\t]*(?:$|\\n|[:\\-\u2013\u2014.,;()\\[\\]{}]))"
 
 /** `TBD`/`TODO` in capitals: the marker, whatever follows it. */
-const LEADING_MARKER_SHOUTED = new RegExp(`^(?:TBD|TODO)${WORD_END}`, 'u');
+const LEADING_MARKER_SHOUTED = new RegExp(`^(?:TBD|TODO)${WORD_END}`, "u")
 
 /** Any other case: a marker only when punctuation or the line end says so. */
-const LEADING_MARKER_PUNCTUATED = new RegExp(
-  `^(?:TBD|TODO)${WORD_END}${MARKER_PUNCTUATION}`,
-  'iu'
-);
+const LEADING_MARKER_PUNCTUATED = new RegExp(`^(?:TBD|TODO)${WORD_END}${MARKER_PUNCTUATION}`, "iu")
 
-const PURPOSE_HEADER = /^ {0,3}##(?!#)[ \t]+Purpose(?:[ \t]+#+)?[ \t]*$/i;
-const TOP_LEVEL_HEADER = /^ {0,3}#{1,2}(?!#)[ \t]+/;
+const PURPOSE_HEADER = /^ {0,3}##(?!#)[ \t]+Purpose(?:[ \t]+#+)?[ \t]*$/i
+const TOP_LEVEL_HEADER = /^ {0,3}#{1,2}(?!#)[ \t]+/
 
 /**
  * The lines of `text` that sit outside a fenced code block, with line endings
@@ -82,9 +79,9 @@ const TOP_LEVEL_HEADER = /^ {0,3}#{1,2}(?!#)[ \t]+/;
  * for the same purpose they do, so it reads fences the same way they do.
  */
 function unfencedLines(text: string): string[] {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const fenced = buildCodeFenceMask(lines);
-  return lines.filter((_, index) => !fenced[index]);
+  const lines = text.replace(/\r\n?/g, "\n").split("\n")
+  const fenced = buildCodeFenceMask(lines)
+  return lines.filter((_, index) => !fenced[index])
 }
 
 /**
@@ -93,17 +90,17 @@ function unfencedLines(text: string): string[] {
  * check follows the writer's own definition instead of a second copy of it.
  */
 function generatedPlaceholderPrefixIndex(text: string): number | undefined {
-  let suffixAt = text.indexOf(PURPOSE_PLACEHOLDER_SUFFIX);
+  let suffixAt = text.indexOf(PURPOSE_PLACEHOLDER_SUFFIX)
   while (suffixAt !== -1) {
     // Use the closest prefix before this suffix. An authored explanation can
     // mention the prefix above the real placeholder; choosing the first prefix
     // would then point the diagnostic at the explanation instead of the text
     // the user needs to replace.
-    const prefixAt = text.lastIndexOf(PURPOSE_PLACEHOLDER_PREFIX, suffixAt);
-    if (prefixAt !== -1) return prefixAt;
-    suffixAt = text.indexOf(PURPOSE_PLACEHOLDER_SUFFIX, suffixAt + 1);
+    const prefixAt = text.lastIndexOf(PURPOSE_PLACEHOLDER_PREFIX, suffixAt)
+    if (prefixAt !== -1) return prefixAt
+    suffixAt = text.indexOf(PURPOSE_PLACEHOLDER_SUFFIX, suffixAt + 1)
   }
-  return undefined;
+  return undefined
 }
 
 /**
@@ -114,23 +111,19 @@ function generatedPlaceholderPrefixIndex(text: string): number | undefined {
  * it, and reporting both would put two findings on one line. That falls out of
  * the two rules rather than needing a case of its own.
  */
-export function findPurposePlaceholderIssue(
-  overview: string,
-  content?: string
-): PurposePlaceholderIssue | null {
+export function findPurposePlaceholderIssue(overview: string, content?: string): PurposePlaceholderIssue | null {
   // An empty Purpose needs no branch of its own: neither rule matches empty
   // text, so it falls through to null on the line below. An early return for it
   // would be a guard no test could hold, which is worse than none. A Purpose
   // that is nothing but a fenced block reduces to the same empty text here, and
   // is left to the brevity and empty-Purpose rules for the same reason.
-  const prose = unfencedLines(overview).join('\n').trim();
-  const leading =
-    LEADING_MARKER_SHOUTED.test(prose) || LEADING_MARKER_PUNCTUATED.test(prose);
-  if (!leading && generatedPlaceholderPrefixIndex(prose) === undefined) return null;
+  const prose = unfencedLines(overview).join("\n").trim()
+  const leading = LEADING_MARKER_SHOUTED.test(prose) || LEADING_MARKER_PUNCTUATED.test(prose)
+  if (!leading && generatedPlaceholderPrefixIndex(prose) === undefined) return null
   // Which rule matched decides where the placeholder is, so the locator is told.
   // When both match the leading marker wins: it sits at or above the generated
   // sentence, and the earliest marker is the one a reader scanning down meets.
-  return { line: content === undefined ? undefined : findPlaceholderLine(content, leading) };
+  return { line: content === undefined ? undefined : findPlaceholderLine(content, leading) }
 }
 
 /**
@@ -155,24 +148,24 @@ export function findPurposePlaceholderIssue(
  * whether it was saved on Windows or on macOS/Linux.
  */
 function findPlaceholderLine(content: string, leading: boolean): number | undefined {
-  const lines = content.replace(/\r\n?/g, '\n').split('\n');
-  const fenced = buildCodeFenceMask(lines);
-  const headerIndex = lines.findIndex((line, index) => !fenced[index] && PURPOSE_HEADER.test(line));
-  if (headerIndex === -1) return undefined;
+  const lines = content.replace(/\r\n?/g, "\n").split("\n")
+  const fenced = buildCodeFenceMask(lines)
+  const headerIndex = lines.findIndex((line, index) => !fenced[index] && PURPOSE_HEADER.test(line))
+  if (headerIndex === -1) return undefined
 
-  const purposeLines: Array<{ line: number; text: string }> = [];
+  const purposeLines: Array<{ line: number; text: string }> = []
   for (let i = headerIndex + 1; i < lines.length; i++) {
-    if (fenced[i]) continue;
-    if (TOP_LEVEL_HEADER.test(lines[i])) break;
-    if (leading && lines[i].trim()) return i + 1;
-    purposeLines.push({ line: i + 1, text: lines[i] });
+    if (fenced[i]) continue
+    if (TOP_LEVEL_HEADER.test(lines[i])) break
+    if (leading && lines[i].trim()) return i + 1
+    purposeLines.push({ line: i + 1, text: lines[i] })
   }
 
-  if (leading) return undefined;
+  if (leading) return undefined
 
-  const purpose = purposeLines.map(({ text }) => text).join('\n');
-  const prefixAt = generatedPlaceholderPrefixIndex(purpose);
-  if (prefixAt === undefined) return undefined;
-  const lineOffset = purpose.slice(0, prefixAt).split('\n').length - 1;
-  return purposeLines[lineOffset]?.line;
+  const purpose = purposeLines.map(({ text }) => text).join("\n")
+  const prefixAt = generatedPlaceholderPrefixIndex(purpose)
+  if (prefixAt === undefined) return undefined
+  const lineOffset = purpose.slice(0, prefixAt).split("\n").length - 1
+  return purposeLines[lineOffset]?.line
 }

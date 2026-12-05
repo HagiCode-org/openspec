@@ -5,9 +5,9 @@
  * holds no workflow steps of its own. What it needs only sometimes lives in
  * its `references/` files.
  */
-import type { SkillTemplate } from '../types.js';
+import type { SkillTemplate } from "../types.js"
 
-export const ROUTER_SKILL_NAME = 'openspec';
+export const ROUTER_SKILL_NAME = "openspec"
 
 const WHERE_THINGS_STAND = `# Where things stand
 
@@ -19,7 +19,7 @@ Use this when the user asks where things stand or what to do next. Look before y
 - If the user names a store, add \`--store <id>\` to each of these. \`openspec store list --json\` lists the stores.
 
 Say where things stand in a sentence or two, name the next step and the skill that does it, and offer to do it. Do not start it until they say so.
-`;
+`
 
 const ANSWERS = `# Answers to common questions
 
@@ -64,12 +64,13 @@ A store is a separate OpenSpec repository registered on this machine, for specs 
 
 - Run \`openspec doctor\` and read what it reports.
 - To tell the maintainers, use \`openspec feedback "<message>"\`, after the user approves the message.
-`;
+`
 
 export function getRouterSkillTemplate(): SkillTemplate {
   return {
     name: ROUTER_SKILL_NAME,
-    description: 'The starting point for anything OpenSpec. Use when the user asks for OpenSpec work without naming a skill, is unsure how to do something in OpenSpec, asks where a change stands or what to do next, or asks for several OpenSpec steps at once. Also use when the user says "openspec" and no more specific OpenSpec skill fits.',
+    description:
+      'The starting point for anything OpenSpec. Use when the user asks for OpenSpec work without naming a skill, is unsure how to do something in OpenSpec, asks where a change stands or what to do next, or asks for several OpenSpec steps at once. Also use when the user says "openspec" and no more specific OpenSpec skill fits.',
     instructions: `OpenSpec helps people and coding agents agree on what software should do, and keeps that agreement true as the code changes. Each change is planned as an update to the specs, reviewed before code is written, and merged into them once it is built.
 
 You are the starting point for anything OpenSpec in this project. Work out what the user needs, then do one of three things: answer their question, hand the request to the skill that does it, or run several skills in order.
@@ -116,11 +117,11 @@ For requests with several steps, such as "implement this change, then archive it
 
 If you picked this skill yourself and \`openspec list --json\` reports \`"root": null\`, set OpenSpec aside and answer the request normally. If the user asked for OpenSpec, offer to set it up with \`openspec init\`.`,
     references: {
-      'answers.md': ANSWERS,
-      'where-things-stand.md': WHERE_THINGS_STAND,
+      "answers.md": ANSWERS,
+      "where-things-stand.md": WHERE_THINGS_STAND,
     },
-    license: 'MIT',
-    compatibility: 'Requires openspec CLI.',
-    metadata: { author: 'openspec', version: '1.0' },
-  };
+    license: "MIT",
+    compatibility: "Requires openspec CLI.",
+    metadata: { author: "openspec", version: "1.0" },
+  }
 }

@@ -5,37 +5,32 @@
  * Called by both init and update commands before profile resolution.
  */
 
-import { AI_TOOLS, type AIToolOption } from './config.js';
-import { getGlobalConfig, getGlobalConfigPath, isGlobalConfigUnreadable, saveGlobalConfig, type GlobalConfig, type Profile } from './global-config.js';
-import { CommandAdapterRegistry } from './command-generation/index.js';
-import { WORKFLOW_TO_SKILL_DIR } from './profile-sync-drift.js';
-import { COMMAND_IDS } from './shared/tool-detection.js';
-import { ALL_WORKFLOWS, CORE_WORKFLOWS, SKILL_WORKFLOWS } from './profiles.js';
-import { getSkillReferenceTransformer } from '../utils/command-references.js';
-import { FileSystemUtils } from '../utils/file-system.js';
-import { isToolListed } from './shared-skill-target.js';
-import { DISK_VIEW, type FileView } from './file-view.js';
-import { isRedundantLegacyCopy } from './shared/skill-content-equivalence.js';
-import path from 'path';
-import * as fs from 'fs';
-import {
-  resolveFormerOwnSkillsDir,
-  resolveToolSkillsDir,
-  toolSupportsSkills,
-  usesSharedSkills,
-} from './shared/skill-paths.js';
+import { AI_TOOLS, type AIToolOption } from "./config.js"
+import { getGlobalConfig, getGlobalConfigPath, isGlobalConfigUnreadable, saveGlobalConfig, type GlobalConfig, type Profile } from "./global-config.js"
+import { CommandAdapterRegistry } from "./command-generation/index.js"
+import { WORKFLOW_TO_SKILL_DIR } from "./profile-sync-drift.js"
+import { COMMAND_IDS } from "./shared/tool-detection.js"
+import { ALL_WORKFLOWS, CORE_WORKFLOWS, SKILL_WORKFLOWS } from "./profiles.js"
+import { getSkillReferenceTransformer } from "../utils/command-references.js"
+import { FileSystemUtils } from "../utils/file-system.js"
+import { isToolListed } from "./shared-skill-target.js"
+import { DISK_VIEW, type FileView } from "./file-view.js"
+import { isRedundantLegacyCopy } from "./shared/skill-content-equivalence.js"
+import path from "path"
+import * as fs from "fs"
+import { resolveFormerOwnSkillsDir, resolveToolSkillsDir, toolSupportsSkills, usesSharedSkills } from "./shared/skill-paths.js"
 
 export interface LegacyToolRoot {
   /** Former tool root, e.g. '.kimi' */
-  root: string;
+  root: string
   /**
    * Whether leaving this root requires the user's say-so. False when the old
    * product is gone and its directory is certainly dead. True when the old
    * location may still be the live one for somebody.
    */
-  needsConsent: boolean;
+  needsConsent: boolean
   /** Migrations that need a freshly generated destination run afterward. */
-  timing?: 'before-generation' | 'after-generation';
+  timing?: "before-generation" | "after-generation"
 }
 
 /**
@@ -44,59 +39,59 @@ export interface LegacyToolRoot {
  */
 export const LEGACY_TOOL_ROOTS: Record<string, LegacyToolRoot[]> = {
   // Kimi CLI became Kimi Code and moved from .kimi to .kimi-code.
-  kimi: [{ root: '.kimi', needsConsent: false }],
+  kimi: [{ root: ".kimi", needsConsent: false }],
   // Windsurf was rebranded to Devin Desktop on 2026-06-02 and its config
   // directory moved to .devin/. Devin Desktop reads .windsurf/ only as a
   // fallback and Devin Local does not read it at all, so moving is the right
   // default — but a pre-rebrand Windsurf build reads ONLY .windsurf/, and
   // nothing on disk tells that user apart, so the move is offered, not taken.
-  devin: [{ root: '.windsurf', needsConsent: true }],
+  devin: [{ root: ".windsurf", needsConsent: true }],
   // Codex now reads the canonical shared .agents root. Generate the current
   // replacement first so a divergent legacy file is preserved, not overwritten.
-  codex: [{ root: '.codex', needsConsent: false, timing: 'after-generation' }],
+  codex: [{ root: ".codex", needsConsent: false, timing: "after-generation" }],
   // Antigravity v1.20.5 moved workspace skills and workflows to `.agents` and
   // reads the old `.agent` root only as a fallback, so leaving a copy there
   // just gives the agent two of everything. Same after-generation timing as
   // Codex: the replacement is written first, so a divergent legacy file is
   // reported and kept rather than overwritten.
-  antigravity: [{ root: '.agent', needsConsent: false, timing: 'after-generation' }],
-};
+  antigravity: [{ root: ".agent", needsConsent: false, timing: "after-generation" }],
+}
 
 export interface LegacyToolMigration {
-  toolId: string;
+  toolId: string
   /** Legacy tool root, e.g. '.windsurf' */
-  from: string;
+  from: string
   /** Current tool root, e.g. '.devin' */
-  to: string;
+  to: string
   /** Skill directories that moved, or would move */
-  skillDirs: number;
+  skillDirs: number
   /** Command files that moved, or would move */
-  commandFiles: number;
+  commandFiles: number
   /**
    * OpenSpec-managed files left under the legacy root because the copy there
    * differs materially from the one that survives, so it is reported rather
    * than dropped.
    */
-  keptInPlace: number;
+  keptInPlace: number
   /** Whether this move needs the user's consent first */
-  needsConsent: boolean;
+  needsConsent: boolean
 }
 
 /** One file a legacy-root migration would move or drop. */
 export interface LegacyMigrationFileOp {
-  toolId: string;
-  source: string;
-  destination: string;
-  disposition: 'move' | 'drop';
+  toolId: string
+  source: string
+  destination: string
+  disposition: "move" | "drop"
   /** Whether an interactive run asks before this move */
-  needsConsent: boolean;
+  needsConsent: boolean
 }
 
 interface MigrationPlanSink {
-  view: FileView;
-  ops: LegacyMigrationFileOp[];
-  toolId: string;
-  needsConsent: boolean;
+  view: FileView
+  ops: LegacyMigrationFileOp[]
+  toolId: string
+  needsConsent: boolean
 }
 
 /**
@@ -105,25 +100,18 @@ interface MigrationPlanSink {
  * generated content, so the legacy copy is redundant; `keep` means the two
  * differ materially and the legacy copy is not ours to discard.
  */
-type FileDisposition = 'move' | 'drop' | 'keep' | 'skip';
+type FileDisposition = "move" | "drop" | "keep" | "skip"
 
-function classifyManagedFile(
-  source: string,
-  destination: string,
-  view: FileView = DISK_VIEW
-): FileDisposition {
-  if (isSamePath(source, destination)) return 'skip';
-  if (!view.exists(destination)) return 'move';
+function classifyManagedFile(source: string, destination: string, view: FileView = DISK_VIEW): FileDisposition {
+  if (isSamePath(source, destination)) return "skip"
+  if (!view.exists(destination)) return "move"
   try {
-    const sourceContent = fs.readFileSync(source, 'utf-8');
-    const destinationContent = view.read(destination);
-    const isSkillFile =
-      path.basename(source) === 'SKILL.md' && path.basename(destination) === 'SKILL.md';
-    return isRedundantLegacyCopy(sourceContent, destinationContent, isSkillFile)
-      ? 'drop'
-      : 'keep';
+    const sourceContent = fs.readFileSync(source, "utf-8")
+    const destinationContent = view.read(destination)
+    const isSkillFile = path.basename(source) === "SKILL.md" && path.basename(destination) === "SKILL.md"
+    return isRedundantLegacyCopy(sourceContent, destinationContent, isSkillFile) ? "drop" : "keep"
   } catch {
-    return 'keep';
+    return "keep"
   }
 }
 
@@ -136,27 +124,20 @@ function classifyManagedFile(
  * command files) or do not start at the tool root — neither can be relocated
  * by swapping a leading segment.
  */
-export function legacyCommandPath(
-  commandPath: string,
-  currentRoot: string,
-  legacyRoot: string
-): string | undefined {
-  if (path.isAbsolute(commandPath)) return undefined;
-  const segments = commandPath.split(/[\\/]/);
-  if (segments[0] !== currentRoot) return undefined;
-  segments[0] = legacyRoot;
-  return path.join(...segments);
+export function legacyCommandPath(commandPath: string, currentRoot: string, legacyRoot: string): string | undefined {
+  if (path.isAbsolute(commandPath)) return undefined
+  const segments = commandPath.split(/[\\/]/)
+  if (segments[0] !== currentRoot) return undefined
+  segments[0] = legacyRoot
+  return path.join(...segments)
 }
 
 /**
  * Reports the OpenSpec content sitting under each tool's legacy root, without
  * moving anything. Callers use this to ask before a move that needs consent.
  */
-export function findLegacyToolMigrations(
-  projectPath: string,
-  timing: 'before-generation' | 'after-generation' = 'before-generation'
-): LegacyToolMigration[] {
-  return collectLegacyToolMigrations(projectPath, false, undefined, timing);
+export function findLegacyToolMigrations(projectPath: string, timing: "before-generation" | "after-generation" = "before-generation"): LegacyToolMigration[] {
+  return collectLegacyToolMigrations(projectPath, false, undefined, timing)
 }
 
 /**
@@ -165,15 +146,10 @@ export function findLegacyToolMigrations(
  * moves them without asking. `view` decides what already sits at each
  * destination, so a dry run can plan against files it has not written.
  */
-export function planLegacyToolMigrations(
-  projectPath: string,
-  timing: 'before-generation' | 'after-generation',
-  toolIds: string[] | undefined,
-  view: FileView
-): LegacyMigrationFileOp[] {
-  const ops: LegacyMigrationFileOp[] = [];
-  collectLegacyToolMigrations(projectPath, false, toolIds, timing, { view, ops });
-  return ops;
+export function planLegacyToolMigrations(projectPath: string, timing: "before-generation" | "after-generation", toolIds: string[] | undefined, view: FileView): LegacyMigrationFileOp[] {
+  const ops: LegacyMigrationFileOp[] = []
+  collectLegacyToolMigrations(projectPath, false, toolIds, timing, { view, ops })
+  return ops
 }
 
 /**
@@ -187,72 +163,47 @@ export function planLegacyToolMigrations(
  * @param toolIds - Restrict the move to these tools; omit to move every tool
  *        whose legacy root needs no consent
  */
-export function migrateLegacyToolDirs(
-  projectPath: string,
-  toolIds?: string[],
-  timing: 'before-generation' | 'after-generation' = 'before-generation'
-): LegacyToolMigration[] {
-  return collectLegacyToolMigrations(projectPath, true, toolIds, timing);
+export function migrateLegacyToolDirs(projectPath: string, toolIds?: string[], timing: "before-generation" | "after-generation" = "before-generation"): LegacyToolMigration[] {
+  return collectLegacyToolMigrations(projectPath, true, toolIds, timing)
 }
 
 function collectLegacyToolMigrations(
   projectPath: string,
   apply: boolean,
   toolIds?: string[],
-  timing: 'before-generation' | 'after-generation' = 'before-generation',
-  plan?: { view: FileView; ops: LegacyMigrationFileOp[] }
+  timing: "before-generation" | "after-generation" = "before-generation",
+  plan?: { view: FileView; ops: LegacyMigrationFileOp[] },
 ): LegacyToolMigration[] {
-  const migrations: LegacyToolMigration[] = [];
+  const migrations: LegacyToolMigration[] = []
 
   for (const tool of AI_TOOLS) {
-    if (!tool.skillsDir) continue;
-    if (toolIds && !toolIds.includes(tool.value)) continue;
+    if (!tool.skillsDir) continue
+    if (toolIds && !toolIds.includes(tool.value)) continue
 
     for (const legacy of LEGACY_TOOL_ROOTS[tool.value] ?? []) {
-      const legacyTiming = legacy.timing ?? 'before-generation';
-      if (legacyTiming !== timing) continue;
-      if (legacy.root === tool.skillsDir) continue;
+      const legacyTiming = legacy.timing ?? "before-generation"
+      if (legacyTiming !== timing) continue
+      if (legacy.root === tool.skillsDir) continue
       // Without an explicit tool list, only moves that need no consent run.
-      if (apply && !toolIds && legacy.needsConsent) continue;
-      const legacyRootPath = path.join(projectPath, legacy.root);
-      if (!fs.existsSync(legacyRootPath)) continue;
+      if (apply && !toolIds && legacy.needsConsent) continue
+      const legacyRootPath = path.join(projectPath, legacy.root)
+      if (!fs.existsSync(legacyRootPath)) continue
       try {
-        FileSystemUtils.assertProjectArtifactPath(projectPath, legacyRootPath);
-        FileSystemUtils.assertProjectArtifactPath(
-          projectPath,
-          path.join(projectPath, tool.skillsDir)
-        );
+        FileSystemUtils.assertProjectArtifactPath(projectPath, legacyRootPath)
+        FileSystemUtils.assertProjectArtifactPath(projectPath, path.join(projectPath, tool.skillsDir))
       } catch {
-        console.warn(
-          `Skipping legacy ${legacy.root}/ migration because the directory resolves outside this project.`
-        );
-        continue;
+        console.warn(`Skipping legacy ${legacy.root}/ migration because the directory resolves outside this project.`)
+        continue
       }
 
-      const sink = plan
-        ? { ...plan, toolId: tool.value, needsConsent: legacy.needsConsent }
-        : undefined;
-      const skills = migrateSkillDirs(
-        projectPath,
-        tool.skillsDir,
-        legacy.root,
-        apply,
-        legacyTiming === 'after-generation',
-        sink
-      );
-      const commands = migrateCommandFiles(
-        projectPath,
-        tool,
-        legacy.root,
-        apply,
-        legacyTiming === 'after-generation',
-        sink
-      );
+      const sink = plan ? { ...plan, toolId: tool.value, needsConsent: legacy.needsConsent } : undefined
+      const skills = migrateSkillDirs(projectPath, tool.skillsDir, legacy.root, apply, legacyTiming === "after-generation", sink)
+      const commands = migrateCommandFiles(projectPath, tool, legacy.root, apply, legacyTiming === "after-generation", sink)
 
       if (apply) {
-        removeDirIfEmpty(path.join(legacyRootPath, 'skills'));
-        removeDirIfEmpty(path.join(legacyRootPath, 'workflows'));
-        removeDirIfEmpty(legacyRootPath);
+        removeDirIfEmpty(path.join(legacyRootPath, "skills"))
+        removeDirIfEmpty(path.join(legacyRootPath, "workflows"))
+        removeDirIfEmpty(legacyRootPath)
       }
 
       // Kept-only results are retained deliberately. When every legacy file
@@ -268,52 +219,43 @@ function collectLegacyToolMigrations(
           commandFiles: commands.moved,
           keptInPlace: skills.kept + commands.kept,
           needsConsent: legacy.needsConsent,
-        });
+        })
       }
     }
   }
 
-  return migrations;
+  return migrations
 }
 
-function migrateSkillDirs(
-  projectPath: string,
-  currentRoot: string,
-  legacyRoot: string,
-  apply: boolean,
-  requireDestination = false,
-  sink?: MigrationPlanSink
-): { moved: number; kept: number } {
-  const view = sink?.view ?? DISK_VIEW;
-  const legacySkillsDir = path.join(projectPath, legacyRoot, 'skills');
-  if (!fs.existsSync(legacySkillsDir)) return { moved: 0, kept: 0 };
-  const currentSkillsDir = path.join(projectPath, currentRoot, 'skills');
-  let moved = 0;
-  let kept = 0;
+function migrateSkillDirs(projectPath: string, currentRoot: string, legacyRoot: string, apply: boolean, requireDestination = false, sink?: MigrationPlanSink): { moved: number; kept: number } {
+  const view = sink?.view ?? DISK_VIEW
+  const legacySkillsDir = path.join(projectPath, legacyRoot, "skills")
+  if (!fs.existsSync(legacySkillsDir)) return { moved: 0, kept: 0 }
+  const currentSkillsDir = path.join(projectPath, currentRoot, "skills")
+  let moved = 0
+  let kept = 0
 
   // Every skill folder, the router's included, so none is left behind.
   for (const workflowId of SKILL_WORKFLOWS) {
-    const dirName = WORKFLOW_TO_SKILL_DIR[workflowId];
-    const source = path.join(legacySkillsDir, dirName);
-    const sourceSkill = path.join(source, 'SKILL.md');
+    const dirName = WORKFLOW_TO_SKILL_DIR[workflowId]
+    const source = path.join(legacySkillsDir, dirName)
+    const sourceSkill = path.join(source, "SKILL.md")
     // A migrated checkout may already contain per-skill links here. Moving
     // SKILL.md through one would rename the shared copy for every tool.
-    if (view.linkTarget?.(source) !== undefined || !view.exists(sourceSkill)) continue;
+    if (view.linkTarget?.(source) !== undefined || !view.exists(sourceSkill)) continue
 
-    const destination = path.join(currentSkillsDir, dirName);
-    const destinationSkill = path.join(destination, 'SKILL.md');
-    if (requireDestination && !view.exists(destinationSkill)) continue;
+    const destination = path.join(currentSkillsDir, dirName)
+    const destinationSkill = path.join(destination, "SKILL.md")
+    if (requireDestination && !view.exists(destinationSkill)) continue
     if (!areProjectArtifacts(projectPath, sourceSkill, destinationSkill)) {
-      console.warn(
-        `Skipping legacy ${legacyRoot}/skills/${dirName} migration because it resolves outside this project.`
-      );
-      continue;
+      console.warn(`Skipping legacy ${legacyRoot}/skills/${dirName} migration because it resolves outside this project.`)
+      continue
     }
-    const disposition = classifyManagedFile(sourceSkill, destinationSkill, view);
-    if (disposition === 'skip') continue;
-    if (disposition === 'keep') {
-      kept++;
-      continue;
+    const disposition = classifyManagedFile(sourceSkill, destinationSkill, view)
+    if (disposition === "skip") continue
+    if (disposition === "keep") {
+      kept++
+      continue
     }
     if (!apply) {
       sink?.ops.push({
@@ -322,9 +264,9 @@ function migrateSkillDirs(
         destination: destinationSkill,
         disposition,
         needsConsent: sink.needsConsent,
-      });
-      moved++;
-      continue;
+      })
+      moved++
+      continue
     }
 
     try {
@@ -333,65 +275,53 @@ function migrateSkillDirs(
       // one OpenSpec deletes on its own — commands-only delivery and a
       // deselected workflow both remove the whole skill directory. Carrying a
       // user's file across would be handing it to that later removal.
-      if (disposition === 'drop') {
-        fs.rmSync(sourceSkill, { force: true });
+      if (disposition === "drop") {
+        fs.rmSync(sourceSkill, { force: true })
       } else {
-        fs.mkdirSync(destination, { recursive: true });
-        fs.renameSync(sourceSkill, destinationSkill);
+        fs.mkdirSync(destination, { recursive: true })
+        fs.renameSync(sourceSkill, destinationSkill)
       }
       // Anything the user left beside it stays under the legacy root.
-      removeDirIfEmpty(source);
-      moved++;
+      removeDirIfEmpty(source)
+      moved++
     } catch {
       // Leave the legacy directory in place if it cannot be moved
     }
   }
 
-  return { moved, kept };
+  return { moved, kept }
 }
 
-function migrateCommandFiles(
-  projectPath: string,
-  tool: AIToolOption,
-  legacyRoot: string,
-  apply: boolean,
-  requireDestination = false,
-  sink?: MigrationPlanSink
-): { moved: number; kept: number } {
-  const view = sink?.view ?? DISK_VIEW;
-  const adapter = CommandAdapterRegistry.get(tool.value);
-  if (!adapter || !tool.skillsDir) return { moved: 0, kept: 0 };
-  let moved = 0;
-  let kept = 0;
+function migrateCommandFiles(projectPath: string, tool: AIToolOption, legacyRoot: string, apply: boolean, requireDestination = false, sink?: MigrationPlanSink): { moved: number; kept: number } {
+  const view = sink?.view ?? DISK_VIEW
+  const adapter = CommandAdapterRegistry.get(tool.value)
+  if (!adapter || !tool.skillsDir) return { moved: 0, kept: 0 }
+  let moved = 0
+  let kept = 0
 
   for (const commandId of COMMAND_IDS) {
-    const currentPath = adapter.getFilePath(commandId);
-    const legacyPath = legacyCommandPath(currentPath, tool.skillsDir, legacyRoot);
-    if (!legacyPath) continue;
+    const currentPath = adapter.getFilePath(commandId)
+    const legacyPath = legacyCommandPath(currentPath, tool.skillsDir, legacyRoot)
+    if (!legacyPath) continue
 
-    const source = FileSystemUtils.resolveProjectArtifactPath(projectPath, legacyPath);
-    if (!fs.existsSync(source)) continue;
+    const source = FileSystemUtils.resolveProjectArtifactPath(projectPath, legacyPath)
+    if (!fs.existsSync(source)) continue
 
-    const destination = FileSystemUtils.resolveProjectArtifactPath(
-      projectPath,
-      currentPath.split(/[\\/]/).join(path.sep)
-    );
+    const destination = FileSystemUtils.resolveProjectArtifactPath(projectPath, currentPath.split(/[\\/]/).join(path.sep))
     // An after-generation move runs once the tool has written its replacement.
     // No replacement means this command is not one OpenSpec installs now — a
     // skills-only delivery or a deselected workflow — so relocating the legacy
     // file would resurrect it under the current root.
-    if (requireDestination && !view.exists(destination)) continue;
+    if (requireDestination && !view.exists(destination)) continue
     if (!areProjectArtifacts(projectPath, source, destination)) {
-      console.warn(
-        `Skipping legacy ${legacyPath} migration because it resolves outside this project.`
-      );
-      continue;
+      console.warn(`Skipping legacy ${legacyPath} migration because it resolves outside this project.`)
+      continue
     }
-    const disposition = classifyManagedFile(source, destination, view);
-    if (disposition === 'skip') continue;
-    if (disposition === 'keep') {
-      kept++;
-      continue;
+    const disposition = classifyManagedFile(source, destination, view)
+    if (disposition === "skip") continue
+    if (disposition === "keep") {
+      kept++
+      continue
     }
     if (!apply) {
       sink?.ops.push({
@@ -400,39 +330,39 @@ function migrateCommandFiles(
         destination,
         disposition,
         needsConsent: sink.needsConsent,
-      });
-      moved++;
-      continue;
+      })
+      moved++
+      continue
     }
 
     try {
-      if (disposition === 'drop') {
-        fs.rmSync(source, { force: true });
+      if (disposition === "drop") {
+        fs.rmSync(source, { force: true })
       } else {
-        fs.mkdirSync(path.dirname(destination), { recursive: true });
-        fs.renameSync(source, destination);
+        fs.mkdirSync(path.dirname(destination), { recursive: true })
+        fs.renameSync(source, destination)
       }
-      moved++;
+      moved++
     } catch {
       // Leave the legacy file in place if it cannot be moved
     }
   }
 
-  return { moved, kept };
+  return { moved, kept }
 }
 
 /**
  * Summarizes what a migration moved, e.g. "6 skills and 6 commands".
  */
 export function describeLegacyMigration(migration: LegacyToolMigration): string {
-  const parts: string[] = [];
+  const parts: string[] = []
   if (migration.skillDirs > 0) {
-    parts.push(`${migration.skillDirs} skill${migration.skillDirs === 1 ? '' : 's'}`);
+    parts.push(`${migration.skillDirs} skill${migration.skillDirs === 1 ? "" : "s"}`)
   }
   if (migration.commandFiles > 0) {
-    parts.push(`${migration.commandFiles} command${migration.commandFiles === 1 ? '' : 's'}`);
+    parts.push(`${migration.commandFiles} command${migration.commandFiles === 1 ? "" : "s"}`)
   }
-  return parts.join(' and ');
+  return parts.join(" and ")
 }
 
 /**
@@ -440,17 +370,17 @@ export function describeLegacyMigration(migration: LegacyToolMigration): string 
  * who customized one knows there are now two copies to reconcile.
  */
 export function keptInPlaceNotice(migration: LegacyToolMigration): string | undefined {
-  if (migration.keptInPlace === 0) return undefined;
-  const n = migration.keptInPlace;
+  if (migration.keptInPlace === 0) return undefined
+  const n = migration.keptInPlace
   // Deliberately does not claim the difference came from an edit: an older
   // OpenSpec version's output differs too. Either way nothing was overwritten,
   // and the user is the one who decides which copy to keep.
   return (
-    `Left ${n} file${n === 1 ? '' : 's'} in ${migration.from}/ that ` +
-    `differ${n === 1 ? 's' : ''} from the copy in ${migration.to}/. Nothing was ` +
+    `Left ${n} file${n === 1 ? "" : "s"} in ${migration.from}/ that ` +
+    `differ${n === 1 ? "s" : ""} from the copy in ${migration.to}/. Nothing was ` +
     `overwritten — compare the two and delete the ${migration.from}/ copy once ` +
     `you have kept anything you customized.`
-  );
+  )
 }
 
 /**
@@ -458,7 +388,7 @@ export function keptInPlaceNotice(migration: LegacyToolMigration): string | unde
  * place. Callers use this to avoid offering a move of nothing.
  */
 export function hasMovableContent(migration: LegacyToolMigration): boolean {
-  return migration.skillDirs > 0 || migration.commandFiles > 0;
+  return migration.skillDirs > 0 || migration.commandFiles > 0
 }
 
 /**
@@ -466,14 +396,14 @@ export function hasMovableContent(migration: LegacyToolMigration): boolean {
  * Keyed by tool so the reason is specific rather than a generic "files moved".
  */
 export function legacyMigrationNotice(migration: LegacyToolMigration): string {
-  if (migration.toolId === 'devin') {
+  if (migration.toolId === "devin") {
     return (
       `Windsurf is now Devin Desktop, and its config directory moved from ` +
       `${migration.from}/ to ${migration.to}/. Devin Desktop reads ${migration.from}/ ` +
       `only as a fallback, and Devin Local does not read it at all.`
-    );
+    )
   }
-  return `${migration.from}/ is the former location for this tool; ${migration.to}/ is current.`;
+  return `${migration.from}/ is the former location for this tool; ${migration.to}/ is current.`
 }
 
 /**
@@ -486,27 +416,27 @@ export function legacyMigrationNotice(migration: LegacyToolMigration): string {
  */
 function isSamePath(a: string, b: string): boolean {
   try {
-    return fs.realpathSync(a) === fs.realpathSync(b);
+    return fs.realpathSync(a) === fs.realpathSync(b)
   } catch {
-    return false;
+    return false
   }
 }
 
 function areProjectArtifacts(projectPath: string, ...artifactPaths: string[]): boolean {
   try {
     for (const artifactPath of artifactPaths) {
-      FileSystemUtils.assertProjectArtifactPath(projectPath, artifactPath);
+      FileSystemUtils.assertProjectArtifactPath(projectPath, artifactPath)
     }
-    return true;
+    return true
   } catch {
-    return false;
+    return false
   }
 }
 
 function removeDirIfEmpty(dirPath: string): void {
   try {
     if (fs.readdirSync(dirPath).length === 0) {
-      fs.rmdirSync(dirPath);
+      fs.rmdirSync(dirPath)
     }
   } catch {
     // Missing or non-empty directory — nothing to do
@@ -514,85 +444,72 @@ function removeDirIfEmpty(dirPath: string): void {
 }
 
 interface InstalledWorkflowArtifacts {
-  workflows: string[];
-  hasSkills: boolean;
-  hasCommands: boolean;
+  workflows: string[]
+  hasSkills: boolean
+  hasCommands: boolean
 }
 
-function scanInstalledWorkflowArtifacts(
-  projectPath: string,
-  tools: AIToolOption[],
-  includeLegacyRoots = false,
-  view: FileView = DISK_VIEW
-): InstalledWorkflowArtifacts {
-  const installed = new Set<string>();
-  let hasSkills = false;
-  let hasCommands = false;
+function scanInstalledWorkflowArtifacts(projectPath: string, tools: AIToolOption[], includeLegacyRoots = false, view: FileView = DISK_VIEW): InstalledWorkflowArtifacts {
+  const installed = new Set<string>()
+  let hasSkills = false
+  let hasCommands = false
 
   for (const tool of tools) {
-    if (!toolSupportsSkills(tool)) continue;
+    if (!toolSupportsSkills(tool)) continue
 
-    const skillsDirs: string[] = [];
+    const skillsDirs: string[] = []
     if (tool.globalSkillsDir) {
-      skillsDirs.push(resolveToolSkillsDir(projectPath, tool));
+      skillsDirs.push(resolveToolSkillsDir(projectPath, tool))
     } else if (!usesSharedSkills(tool)) {
-      skillsDirs.push(resolveToolSkillsDir(projectPath, tool));
+      skillsDirs.push(resolveToolSkillsDir(projectPath, tool))
     } else {
       // The shared copy is this tool's when it is listed; its own folder holds
       // a copy from before 2.0 (or its links).
       if (isToolListed(projectPath, tool.value, view)) {
-        skillsDirs.push(resolveToolSkillsDir(projectPath, tool));
+        skillsDirs.push(resolveToolSkillsDir(projectPath, tool))
       }
-      const own = resolveFormerOwnSkillsDir(projectPath, tool);
-      if (own) skillsDirs.push(own);
+      const own = resolveFormerOwnSkillsDir(projectPath, tool)
+      if (own) skillsDirs.push(own)
       if (includeLegacyRoots) {
-        skillsDirs.push(
-          ...(tool.legacySkillsDirs ?? []).map((root) =>
-            path.join(projectPath, root, 'skills')
-          )
-        );
+        skillsDirs.push(...(tool.legacySkillsDirs ?? []).map((root) => path.join(projectPath, root, "skills")))
       }
     }
 
     for (const skillsDir of skillsDirs) {
       for (const workflowId of ALL_WORKFLOWS) {
-        const skillDirName = WORKFLOW_TO_SKILL_DIR[workflowId];
-        const skillFile = path.join(skillsDir, skillDirName, 'SKILL.md');
+        const skillDirName = WORKFLOW_TO_SKILL_DIR[workflowId]
+        const skillFile = path.join(skillsDir, skillDirName, "SKILL.md")
         if (view.exists(skillFile)) {
-          installed.add(workflowId);
-          hasSkills = true;
+          installed.add(workflowId)
+          hasSkills = true
         }
       }
     }
 
-    const adapter = CommandAdapterRegistry.get(tool.value);
-    if (!adapter) continue;
+    const adapter = CommandAdapterRegistry.get(tool.value)
+    if (!adapter) continue
 
     // A root the tool has moved away from still holds the command files the
     // user installed there. Reading only the current root would report a
     // commands install as skills-only, and delivery inferred from that answer
     // deletes those commands on the next update.
-    const legacyRoots = includeLegacyRoots
-      ? (LEGACY_TOOL_ROOTS[tool.value] ?? []).map((legacy) => legacy.root)
-      : [];
+    const legacyRoots = includeLegacyRoots ? (LEGACY_TOOL_ROOTS[tool.value] ?? []).map((legacy) => legacy.root) : []
 
     for (const workflowId of ALL_WORKFLOWS) {
-      const commandPath = adapter.getFilePath(workflowId);
-      const candidates = [commandPath];
+      const commandPath = adapter.getFilePath(workflowId)
+      const candidates = [commandPath]
       if (tool.skillsDir) {
         for (const root of legacyRoots) {
-          const legacyPath = legacyCommandPath(commandPath, tool.skillsDir, root);
-          if (legacyPath) candidates.push(legacyPath);
+          const legacyPath = legacyCommandPath(commandPath, tool.skillsDir, root)
+          if (legacyPath) candidates.push(legacyPath)
         }
       }
       for (const candidate of candidates) {
-        const fullPath = path.isAbsolute(candidate)
-          ? candidate
-          : path.join(projectPath, candidate);
+        const fullPath = path.isAbsolute(candidate) ? candidate : path.join(projectPath, candidate)
         if (view.exists(fullPath)) {
-          installed.add(workflowId);
-          hasCommands = true;
-          break;
+          installed.add(workflowId)
+          hasCommands = true
+          break
         }
       }
     }
@@ -602,19 +519,15 @@ function scanInstalledWorkflowArtifacts(
     workflows: ALL_WORKFLOWS.filter((workflowId) => installed.has(workflowId)),
     hasSkills,
     hasCommands,
-  };
+  }
 }
 
 /**
  * Scans installed workflow files across all detected tools and returns
  * the union of installed workflow IDs.
  */
-export function scanInstalledWorkflows(
-  projectPath: string,
-  tools: AIToolOption[],
-  view: FileView = DISK_VIEW
-): string[] {
-  return scanInstalledWorkflowArtifacts(projectPath, tools, false, view).workflows;
+export function scanInstalledWorkflows(projectPath: string, tools: AIToolOption[], view: FileView = DISK_VIEW): string[] {
+  return scanInstalledWorkflowArtifacts(projectPath, tools, false, view).workflows
 }
 
 /**
@@ -628,89 +541,80 @@ export function scanInstalledWorkflows(
  * - If no profile field exists and no workflows are installed: no-op (defaults apply).
  * - If profile field already exists: no-op.
  */
-export function computeProfileMigration(
-  projectPath: string,
-  tools: AIToolOption[],
-  view: FileView = DISK_VIEW
-): ProfileMigration | null {
+export function computeProfileMigration(projectPath: string, tools: AIToolOption[], view: FileView = DISK_VIEW): ProfileMigration | null {
   // A config that cannot be parsed, or is not a JSON object, is never saved
   // over; skip migration rather than fail init or update on it.
   if (isGlobalConfigUnreadable()) {
-    return null;
+    return null
   }
 
   // Check raw config file for profile field presence
-  const configPath = getGlobalConfigPath();
+  const configPath = getGlobalConfigPath()
 
-  let rawConfig: Record<string, unknown> = {};
+  let rawConfig: Record<string, unknown> = {}
   try {
     if (fs.existsSync(configPath)) {
-      rawConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+      rawConfig = JSON.parse(fs.readFileSync(configPath, "utf-8"))
     }
   } catch {
-    return null; // Can't read config, skip migration
+    return null // Can't read config, skip migration
   }
 
   // If profile is already explicitly set, no migration needed
   if (rawConfig.profile !== undefined) {
-    return null;
+    return null
   }
 
   // Scan for installed workflows
-  const artifacts = scanInstalledWorkflowArtifacts(projectPath, tools, true, view);
-  const installedWorkflows = artifacts.workflows;
+  const artifacts = scanInstalledWorkflowArtifacts(projectPath, tools, true, view)
+  const installedWorkflows = artifacts.workflows
 
   if (installedWorkflows.length === 0) {
     // No workflows installed, new user — defaults will apply
-    return null;
+    return null
   }
 
-  const isCore =
-    installedWorkflows.length === CORE_WORKFLOWS.length &&
-    CORE_WORKFLOWS.every((workflow) => installedWorkflows.includes(workflow));
-  return { profile: isCore ? 'core' : 'custom', workflows: installedWorkflows };
+  const isCore = installedWorkflows.length === CORE_WORKFLOWS.length && CORE_WORKFLOWS.every((workflow) => installedWorkflows.includes(workflow))
+  return { profile: isCore ? "core" : "custom", workflows: installedWorkflows }
 }
 
-export type ProfileMigration = { profile: Profile; workflows: string[] };
+export type ProfileMigration = { profile: Profile; workflows: string[] }
 
 /** The global config the one-time profile migration saves. */
 export function applyProfileMigration(migration: ProfileMigration): GlobalConfig {
-  const config = getGlobalConfig();
+  const config = getGlobalConfig()
   // Migrate: set profile to custom with detected workflows
-  config.profile = migration.profile;
-  config.workflows = migration.workflows;
+  config.profile = migration.profile
+  config.workflows = migration.workflows
   // `delivery` is retired: never write it, though a value the user set stays.
-  let rawDelivery: unknown;
+  let rawDelivery: unknown
   try {
-    rawDelivery = JSON.parse(fs.readFileSync(getGlobalConfigPath(), 'utf-8'))?.delivery;
+    rawDelivery = JSON.parse(fs.readFileSync(getGlobalConfigPath(), "utf-8"))?.delivery
   } catch {
-    rawDelivery = undefined;
+    rawDelivery = undefined
   }
-  if (rawDelivery === undefined) delete config.delivery;
-  return config;
+  if (rawDelivery === undefined) delete config.delivery
+  return config
 }
 
 export function migrateIfNeeded(projectPath: string, tools: AIToolOption[]): void {
-  const migration = computeProfileMigration(projectPath, tools);
+  const migration = computeProfileMigration(projectPath, tools)
   if (!migration) {
-    return;
+    return
   }
 
-  const config = applyProfileMigration(migration);
-  const installedWorkflows = migration.workflows;
-  saveGlobalConfig(config);
+  const config = applyProfileMigration(migration)
+  const installedWorkflows = migration.workflows
+  saveGlobalConfig(config)
 
   // Exactly the core set (a project set up by 2.0 itself, before any global
   // config existed): nothing to tell the user.
-  if (migration.profile === 'core') return;
-  console.log(`Migrated: custom profile with ${installedWorkflows.length} workflows`);
+  if (migration.profile === "core") return
+  console.log(`Migrated: custom profile with ${installedWorkflows.length} workflows`)
   // Each detected tool resolves to its documented skill invocation for
   // propose. When the tools disagree, stay syntax-neutral rather than
   // advertise a form that is wrong for one of them.
-  const proposeReferences = new Set(
-    tools.map((tool) => getSkillReferenceTransformer(tool.value)('/opsx:propose'))
-  );
-  const proposeReference =
-    proposeReferences.size === 1 ? [...proposeReferences][0] : 'the openspec-propose skill';
-  console.log(`New in this version: ${proposeReference}. Try 'openspec config profile core' for the streamlined experience.`);
+  const proposeReferences = new Set(tools.map((tool) => getSkillReferenceTransformer(tool.value)("/opsx:propose")))
+  const proposeReference = proposeReferences.size === 1 ? [...proposeReferences][0] : "the openspec-propose skill"
+  console.log(`New in this version: ${proposeReference}. Try 'openspec config profile core' for the streamlined experience.`)
 }

@@ -2,15 +2,15 @@
  * Shared helpers for the skills.sh distribution generator and its parity test.
  */
 
-import { lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs"
+import { join } from "node:path"
 
 /** Directory (repo-relative) that skills.sh scans for `SKILL.md` files. */
-export const SKILLS_DIR = 'skills';
+export const SKILLS_DIR = "skills"
 
 // Drops the per-release `generatedBy` frontmatter line, so the committed
 // skills.sh copies stay byte-stable across OpenSpec version bumps.
-export { stripVolatileFrontmatter } from '../dist/core/shared/skill-generation.js';
+export { stripVolatileFrontmatter } from "../dist/core/shared/skill-generation.js"
 
 /**
  * Remove existing skill subdirectories (clears any renamed/removed skills)
@@ -19,19 +19,17 @@ export { stripVolatileFrontmatter } from '../dist/core/shared/skill-generation.j
  * directory would otherwise let later writes land outside the repo.
  */
 export function cleanSkillSubdirectories(outDir) {
-  mkdirSync(outDir, { recursive: true });
-  const entries = readdirSync(outDir, { withFileTypes: true });
+  mkdirSync(outDir, { recursive: true })
+  const entries = readdirSync(outDir, { withFileTypes: true })
   // Reject before deleting anything so a bad tree is left fully intact.
   for (const entry of entries) {
     if (entry.isSymbolicLink()) {
-      throw new Error(
-        `Refusing to generate: ${join(outDir, entry.name)} is a symlink. Remove it and re-run.`
-      );
+      throw new Error(`Refusing to generate: ${join(outDir, entry.name)} is a symlink. Remove it and re-run.`)
     }
   }
   for (const entry of entries) {
     if (entry.isDirectory()) {
-      rmSync(join(outDir, entry.name), { recursive: true, force: true });
+      rmSync(join(outDir, entry.name), { recursive: true, force: true })
     }
   }
 }
@@ -43,12 +41,12 @@ export function cleanSkillSubdirectories(outDir) {
  */
 export function prepareSkillDirectory(outDir, dirName) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(dirName)) {
-    throw new Error(`Refusing to generate: unsafe skill directory name ${JSON.stringify(dirName)}`);
+    throw new Error(`Refusing to generate: unsafe skill directory name ${JSON.stringify(dirName)}`)
   }
-  const skillDir = join(outDir, dirName);
-  mkdirSync(skillDir, { recursive: true });
+  const skillDir = join(outDir, dirName)
+  mkdirSync(skillDir, { recursive: true })
   if (!lstatSync(skillDir).isDirectory()) {
-    throw new Error(`Refusing to write through ${skillDir}: not a real directory.`);
+    throw new Error(`Refusing to write through ${skillDir}: not a real directory.`)
   }
-  return skillDir;
+  return skillDir
 }

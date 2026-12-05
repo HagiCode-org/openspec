@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { parseSchema, SchemaValidationError } from '../../../src/core/artifact-graph/schema.js';
+import { describe, it, expect } from "vite-plus/test"
+import { parseSchema, SchemaValidationError } from "../../../src/core/artifact-graph/schema.js"
 
-describe('artifact-graph/schema', () => {
-  describe('parseSchema', () => {
-    it('should parse valid schema YAML', () => {
+describe("artifact-graph/schema", () => {
+  describe("parseSchema", () => {
+    it("should parse valid schema YAML", () => {
       const yaml = `
 name: test-schema
 version: 1
@@ -20,30 +20,30 @@ artifacts:
     template: templates/design.md
     requires:
       - proposal
-`;
-      const schema = parseSchema(yaml);
+`
+      const schema = parseSchema(yaml)
 
-      expect(schema.name).toBe('test-schema');
-      expect(schema.version).toBe(1);
-      expect(schema.description).toBe('A test schema');
-      expect(schema.artifacts).toHaveLength(2);
-      expect(schema.artifacts[0].id).toBe('proposal');
-      expect(schema.artifacts[1].requires).toEqual(['proposal']);
-    });
+      expect(schema.name).toBe("test-schema")
+      expect(schema.version).toBe(1)
+      expect(schema.description).toBe("A test schema")
+      expect(schema.artifacts).toHaveLength(2)
+      expect(schema.artifacts[0].id).toBe("proposal")
+      expect(schema.artifacts[1].requires).toEqual(["proposal"])
+    })
 
-    it('should throw on missing required fields', () => {
+    it("should throw on missing required fields", () => {
       const yaml = `
 name: test-schema
 version: 1
 artifacts:
   - id: proposal
     description: Missing generates and template
-`;
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/generates/);
-    });
+`
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/generates/)
+    })
 
-    it('should throw on missing schema name', () => {
+    it("should throw on missing schema name", () => {
       const yaml = `
 version: 1
 artifacts:
@@ -51,12 +51,12 @@ artifacts:
     generates: proposal.md
     description: Test
     template: templates/proposal.md
-`;
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/name/);
-    });
+`
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/name/)
+    })
 
-    it('should throw on invalid version (non-positive)', () => {
+    it("should throw on invalid version (non-positive)", () => {
       const yaml = `
 name: test
 version: 0
@@ -65,22 +65,22 @@ artifacts:
     generates: proposal.md
     description: Test
     template: templates/proposal.md
-`;
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/positive/);
-    });
+`
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/positive/)
+    })
 
-    it('should throw on empty artifacts array', () => {
+    it("should throw on empty artifacts array", () => {
       const yaml = `
 name: test
 version: 1
 artifacts: []
-`;
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/artifact/i);
-    });
+`
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/artifact/i)
+    })
 
-    it('should throw on duplicate artifact IDs', () => {
+    it("should throw on duplicate artifact IDs", () => {
       const yaml = `
 name: test
 version: 1
@@ -93,12 +93,12 @@ artifacts:
     generates: other.md
     description: Duplicate
     template: templates/other.md
-`;
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/Duplicate artifact ID: proposal/);
-    });
+`
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/Duplicate artifact ID: proposal/)
+    })
 
-    it('should throw on invalid requires reference', () => {
+    it("should throw on invalid requires reference", () => {
       const yaml = `
 name: test
 version: 1
@@ -109,12 +109,12 @@ artifacts:
     template: templates/design.md
     requires:
       - nonexistent
-`;
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/Invalid dependency reference.*nonexistent/);
-    });
+`
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/Invalid dependency reference.*nonexistent/)
+    })
 
-    it('should detect self-referencing cycle', () => {
+    it("should detect self-referencing cycle", () => {
       const yaml = `
 name: test
 version: 1
@@ -125,12 +125,12 @@ artifacts:
     template: templates/a.md
     requires:
       - A
-`;
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/Cyclic dependency detected/);
-    });
+`
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/Cyclic dependency detected/)
+    })
 
-    it('should detect simple A → B → A cycle', () => {
+    it("should detect simple A → B → A cycle", () => {
       const yaml = `
 name: test
 version: 1
@@ -147,13 +147,13 @@ artifacts:
     template: templates/b.md
     requires:
       - A
-`;
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/Cyclic dependency detected/);
-      expect(() => parseSchema(yaml)).toThrow(/→/);
-    });
+`
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/Cyclic dependency detected/)
+      expect(() => parseSchema(yaml)).toThrow(/→/)
+    })
 
-    it('should detect longer A → B → C → A cycle and list all IDs', () => {
+    it("should detect longer A → B → C → A cycle and list all IDs", () => {
       const yaml = `
 name: test
 version: 1
@@ -176,21 +176,21 @@ artifacts:
     template: templates/c.md
     requires:
       - B
-`;
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/Cyclic dependency detected/);
+`
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/Cyclic dependency detected/)
       // Should contain all three in the cycle path
       const error = (() => {
         try {
-          parseSchema(yaml);
+          parseSchema(yaml)
         } catch (e) {
-          return e;
+          return e
         }
-      })() as Error;
-      expect(error.message).toMatch(/A.*→.*B|B.*→.*C|C.*→.*A/);
-    });
+      })() as Error
+      expect(error.message).toMatch(/A.*→.*B|B.*→.*C|C.*→.*A/)
+    })
 
-    it('should allow default empty requires array', () => {
+    it("should allow default empty requires array", () => {
       const yaml = `
 name: test
 version: 1
@@ -199,33 +199,33 @@ artifacts:
     generates: root.md
     description: Root artifact
     template: templates/root.md
-`;
-      const schema = parseSchema(yaml);
-      expect(schema.artifacts[0].requires).toEqual([]);
-    });
+`
+      const schema = parseSchema(yaml)
+      expect(schema.artifacts[0].requires).toEqual([])
+    })
 
     it.each([
-      ['generates', '../outside.md'],
-      ['generates', String.raw`..\outside.md`],
-      ['generates', '/tmp/outside.md'],
-      ['generates', String.raw`C:\outside.md`],
-      ['template', '../outside.md'],
-      ['template', String.raw`..\outside.md`],
-    ])('should reject an escaping %s path', (field, unsafePath) => {
+      ["generates", "../outside.md"],
+      ["generates", String.raw`..\outside.md`],
+      ["generates", "/tmp/outside.md"],
+      ["generates", String.raw`C:\outside.md`],
+      ["template", "../outside.md"],
+      ["template", String.raw`..\outside.md`],
+    ])("should reject an escaping %s path", (field, unsafePath) => {
       const yaml = `
 name: test
 version: 1
 artifacts:
   - id: proposal
-    generates: ${field === 'generates' ? JSON.stringify(unsafePath) : 'proposal.md'}
+    generates: ${field === "generates" ? JSON.stringify(unsafePath) : "proposal.md"}
     description: Test
-    template: ${field === 'template' ? JSON.stringify(unsafePath) : 'proposal.md'}
-`;
+    template: ${field === "template" ? JSON.stringify(unsafePath) : "proposal.md"}
+`
 
-      expect(() => parseSchema(yaml)).toThrow(/relative path inside/u);
-    });
+      expect(() => parseSchema(yaml)).toThrow(/relative path inside/u)
+    })
 
-    it('should reject an apply tracking path outside the change', () => {
+    it("should reject an apply tracking path outside the change", () => {
       const yaml = `
 name: test
 version: 1
@@ -237,33 +237,40 @@ artifacts:
 apply:
   requires: [tasks]
   tracks: ../../outside.md
-`;
+`
 
-      expect(() => parseSchema(yaml)).toThrow(/relative path inside/u);
-    });
-  });
+      expect(() => parseSchema(yaml)).toThrow(/relative path inside/u)
+    })
+  })
 
-  describe('resource bounds', () => {
-    it('rejects a schema with more artifacts than the cycle check can walk', () => {
+  describe("resource bounds", () => {
+    it("rejects a schema with more artifacts than the cycle check can walk", () => {
       // A long `requires` chain drove the recursive cycle-detection DFS past the
       // V8 stack limit, so the CLI died with an uncaught RangeError instead of a
       // validation error.
-      const artifacts = Array.from({ length: 1001 }, (_, index) => `
+      const artifacts = Array.from(
+        { length: 1001 },
+        (_, index) => `
   - id: a${index}
     generates: a${index}.md
     description: Artifact ${index}
     template: templates/a${index}.md
-    requires:${index === 0 ? ' []' : `
-      - a${index - 1}`}`).join('');
+    requires:${
+      index === 0
+        ? " []"
+        : `
+      - a${index - 1}`
+    }`,
+      ).join("")
 
       const yaml = `
 name: huge-schema
 version: 1
 artifacts:${artifacts}
-`;
+`
 
-      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError);
-      expect(() => parseSchema(yaml)).toThrow(/at most 1000 artifacts/);
-    });
-  });
-});
+      expect(() => parseSchema(yaml)).toThrow(SchemaValidationError)
+      expect(() => parseSchema(yaml)).toThrow(/at most 1000 artifacts/)
+    })
+  })
+})

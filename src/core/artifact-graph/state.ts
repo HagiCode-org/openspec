@@ -1,7 +1,7 @@
-import * as fs from 'node:fs';
-import type { CompletedSet } from './types.js';
-import type { ArtifactGraph } from './graph.js';
-import { artifactOutputExists } from './outputs.js';
+import * as fs from "node:fs"
+import type { CompletedSet } from "./types.js"
+import type { ArtifactGraph } from "./graph.js"
+import { artifactOutputExists } from "./outputs.js"
 
 /**
  * Detects which artifacts are completed by checking file existence in the change directory.
@@ -12,20 +12,20 @@ import { artifactOutputExists } from './outputs.js';
  * @returns Set of artifact IDs whose generated files exist
  */
 export function detectCompleted(graph: ArtifactGraph, changeDir: string): CompletedSet {
-  const completed = new Set<string>();
+  const completed = new Set<string>()
 
   // Handle missing change directory gracefully
   if (!fs.existsSync(changeDir)) {
-    return completed;
+    return completed
   }
 
   for (const artifact of graph.getAllArtifacts()) {
     if (isArtifactComplete(artifact.generates, changeDir)) {
-      completed.add(artifact.id);
+      completed.add(artifact.id)
     }
   }
 
-  return completed;
+  return completed
 }
 
 /**
@@ -33,5 +33,5 @@ export function detectCompleted(graph: ArtifactGraph, changeDir: string): Comple
  * Supports both simple paths and glob patterns.
  */
 function isArtifactComplete(generates: string, changeDir: string): boolean {
-  return artifactOutputExists(changeDir, generates);
+  return artifactOutputExists(changeDir, generates)
 }

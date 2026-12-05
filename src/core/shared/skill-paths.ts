@@ -1,59 +1,52 @@
-import os from 'node:os';
-import path from 'node:path';
+import os from "node:os"
+import path from "node:path"
 
-import { AI_TOOLS, installerAgent, SKILL_LINKED_TOOL_IDS, type AIToolOption } from '../config.js';
+import { AI_TOOLS, installerAgent, SKILL_LINKED_TOOL_IDS, type AIToolOption } from "../config.js"
 
-export type SkillCapableTool = AIToolOption & (
-  | { skillsDir: string }
-  | { globalSkillsDir: string }
-);
+export type SkillCapableTool = AIToolOption & ({ skillsDir: string } | { globalSkillsDir: string })
 
 export function toolSupportsSkills(tool: AIToolOption): tool is SkillCapableTool {
-  return Boolean(tool.skillsDir || tool.globalSkillsDir);
+  return Boolean(tool.skillsDir || tool.globalSkillsDir)
 }
 
 export function getSkillCapableTools(): SkillCapableTool[] {
-  return AI_TOOLS.filter(toolSupportsSkills);
+  return AI_TOOLS.filter(toolSupportsSkills)
 }
 
 export function hasGlobalSkillTarget(tool: AIToolOption): boolean {
-  return Boolean(tool.globalSkillsDir);
+  return Boolean(tool.globalSkillsDir)
 }
 
-export function resolveToolSkillsDir(
-  projectRoot: string,
-  tool: SkillCapableTool,
-  options: { homeDir?: string } = {}
-): string {
+export function resolveToolSkillsDir(projectRoot: string, tool: SkillCapableTool, options: { homeDir?: string } = {}): string {
   if (tool.globalSkillsDir) {
-    const homeDir = options.homeDir ?? process.env.USERPROFILE ?? process.env.HOME ?? os.homedir();
-    return path.join(homeDir, tool.globalSkillsDir, 'skills');
+    const homeDir = options.homeDir ?? process.env.USERPROFILE ?? process.env.HOME ?? os.homedir()
+    return path.join(homeDir, tool.globalSkillsDir, "skills")
   }
 
   // Every tool's project skills share one folder; only tools that keep their
   // own (see usesSharedSkills) are written under their own `skillsDir`.
   if (usesSharedSkills(tool)) {
-    return resolveSharedSkillsDir(projectRoot);
+    return resolveSharedSkillsDir(projectRoot)
   }
 
   if (tool.skillsDir) {
-    return path.join(projectRoot, tool.skillsDir, 'skills');
+    return path.join(projectRoot, tool.skillsDir, "skills")
   }
 
-  throw new Error(`Tool '${tool.value}' does not support skill generation.`);
+  throw new Error(`Tool '${tool.value}' does not support skill generation.`)
 }
 
 /** The one folder every tool's project skills are written to. */
-export const SHARED_SKILLS_ROOT = '.agents';
+export const SHARED_SKILLS_ROOT = ".agents"
 
 /** Whether a tool's project skills live in the shared `.agents/skills/`. */
 export function usesSharedSkills(tool: AIToolOption): boolean {
-  return Boolean(tool.skillsDir) && !tool.globalSkillsDir;
+  return Boolean(tool.skillsDir) && !tool.globalSkillsDir
 }
 
 /** Absolute path of the shared skills folder. */
 export function resolveSharedSkillsDir(projectRoot: string): string {
-  return path.join(projectRoot, SHARED_SKILLS_ROOT, 'skills');
+  return path.join(projectRoot, SHARED_SKILLS_ROOT, "skills")
 }
 
 /**
@@ -61,8 +54,8 @@ export function resolveSharedSkillsDir(projectRoot: string): string {
  * undefined when the tool reads the shared folder itself.
  */
 export function resolveSkillLinkDir(projectRoot: string, tool: AIToolOption): string | undefined {
-  if (!usesSharedSkills(tool) || !SKILL_LINKED_TOOL_IDS.has(tool.value)) return undefined;
-  return path.join(projectRoot, installerAgent(tool.value).projectSkillsDir);
+  if (!usesSharedSkills(tool) || !SKILL_LINKED_TOOL_IDS.has(tool.value)) return undefined
+  return path.join(projectRoot, installerAgent(tool.value).projectSkillsDir)
 }
 
 /**
@@ -70,6 +63,6 @@ export function resolveSkillLinkDir(projectRoot: string, tool: AIToolOption): st
  * folder: its own `<skillsDir>/skills/`. Undefined for tools already there.
  */
 export function resolveFormerOwnSkillsDir(projectRoot: string, tool: AIToolOption): string | undefined {
-  if (!usesSharedSkills(tool) || tool.skillsDir === SHARED_SKILLS_ROOT) return undefined;
-  return path.join(projectRoot, tool.skillsDir!, 'skills');
+  if (!usesSharedSkills(tool) || tool.skillsDir === SHARED_SKILLS_ROOT) return undefined
+  return path.join(projectRoot, tool.skillsDir!, "skills")
 }

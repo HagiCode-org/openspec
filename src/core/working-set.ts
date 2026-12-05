@@ -6,70 +6,66 @@
  * clone/sync/launch machinery. Unresolvable members are reported, not
  * guessed.
  */
-import type { StoreDiagnostic } from './store/errors.js';
-import { fetchRecipe, type ReferenceIndexEntry } from './references.js';
-import { toRootOutput, type ResolvedOpenSpecRoot } from './root-selection.js';
+import type { StoreDiagnostic } from "./store/errors.js"
+import { fetchRecipe, type ReferenceIndexEntry } from "./references.js"
+import { toRootOutput, type ResolvedOpenSpecRoot } from "./root-selection.js"
 
-export type WorkingSetRole = 'referenced_store';
+export type WorkingSetRole = "referenced_store"
 
 export interface WorkingSetMember {
-  role: WorkingSetRole;
-  id: string;
-  path?: string;
-  remote?: string;
-  fetch?: string;
-  status: StoreDiagnostic[];
+  role: WorkingSetRole
+  id: string
+  path?: string
+  remote?: string
+  fetch?: string
+  status: StoreDiagnostic[]
 }
 
 export interface WorkingSet {
   root: {
-    path: string;
-    source: ResolvedOpenSpecRoot['source'];
-    store_id?: string;
-    role: 'openspec_root';
-  };
-  members: WorkingSetMember[];
-  status: StoreDiagnostic[];
+    path: string
+    source: ResolvedOpenSpecRoot["source"]
+    store_id?: string
+    role: "openspec_root"
+  }
+  members: WorkingSetMember[]
+  status: StoreDiagnostic[]
 }
 
 export interface AssembleWorkingSetInput {
-  root: ResolvedOpenSpecRoot;
-  referenceEntries: ReferenceIndexEntry[];
+  root: ResolvedOpenSpecRoot
+  referenceEntries: ReferenceIndexEntry[]
   /** The composition's top-level status; the working set keeps only
    * the registry-unreadable degradation (selected by code, never by
    * position). */
-  topLevelStatus?: StoreDiagnostic[];
+  topLevelStatus?: StoreDiagnostic[]
 }
 
 /** AVAILABLE = path present AND per-entry status empty. */
 export function isAvailableMember(member: WorkingSetMember): boolean {
-  return member.path !== undefined && member.status.length === 0;
+  return member.path !== undefined && member.status.length === 0
 }
 
 export function assembleWorkingSet(input: AssembleWorkingSetInput): WorkingSet {
-  const members: WorkingSetMember[] = [];
+  const members: WorkingSetMember[] = []
 
   for (const entry of input.referenceEntries) {
     members.push({
-      role: 'referenced_store',
+      role: "referenced_store",
       id: entry.store_id,
       ...(entry.root !== undefined ? { path: entry.root } : {}),
-      ...(entry.root !== undefined && entry.status.length === 0
-        ? { fetch: fetchRecipe(entry.store_id) }
-        : {}),
+      ...(entry.root !== undefined && entry.status.length === 0 ? { fetch: fetchRecipe(entry.store_id) } : {}),
       status: entry.status,
-    });
+    })
   }
 
-  const status = (input.topLevelStatus ?? []).filter(
-    (entry) => entry.code === 'relationship_registry_unreadable'
-  );
+  const status = (input.topLevelStatus ?? []).filter((entry) => entry.code === "relationship_registry_unreadable")
 
   return {
-    root: { ...toRootOutput(input.root), role: 'openspec_root' },
+    root: { ...toRootOutput(input.root), role: "openspec_root" },
     members,
     status,
-  };
+  }
 }
 
 /**
@@ -77,16 +73,14 @@ export function assembleWorkingSet(input: AssembleWorkingSetInput): WorkingSet {
  * assembly, not the feature. Available members only.
  */
 export function buildCodeWorkspaceJson(workingSet: WorkingSet, rootName: string): string {
-  const folders: Array<{ name: string; path: string }> = [
-    { name: rootName, path: workingSet.root.path },
-  ];
+  const folders: Array<{ name: string; path: string }> = [{ name: rootName, path: workingSet.root.path }]
 
   for (const member of workingSet.members) {
     if (!isAvailableMember(member)) {
-      continue;
+      continue
     }
-    folders.push({ name: `ref:${member.id}`, path: member.path! });
+    folders.push({ name: `ref:${member.id}`, path: member.path! })
   }
 
-  return JSON.stringify({ folders }, null, 2) + '\n';
+  return JSON.stringify({ folders }, null, 2) + "\n"
 }

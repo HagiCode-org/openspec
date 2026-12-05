@@ -22,72 +22,79 @@
 // Fails closed: a patch that no longer matches, a missing license text, or any difference from the
 // unbundled `bin/openspec.js` stops the build.
 
-import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import {
-  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { execFileSync, spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join, relative, resolve, sep } from "node:path"
+import { gunzipSync } from "node:zlib"
 
-const ESBUILD = 'esbuild@0.28.2'; // pinned on purpose; bump deliberately
-const root = resolve(import.meta.dirname, '..');
-const outDir = resolve(process.argv[2] ?? join(root, 'release-assets'));
-const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const die = (m) => { console.error(`single-file build failed: ${m}`); process.exit(1); };
+const ESBUILD = "esbuild@0.28.2" // pinned on purpose; bump deliberately
+const root = resolve(import.meta.dirname, "..")
+const outDir = resolve(process.argv[2] ?? join(root, "release-assets"))
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+const die = (m) => {
+  console.error(`single-file build failed: ${m}`)
+  process.exit(1)
+}
 
-if (!existsSync(join(root, 'dist', 'cli', 'index.js'))) die('dist/cli/index.js is missing; run `pnpm build` first');
+if (!existsSync(join(root, "dist", "cli", "index.js"))) die("dist/cli/index.js is missing; run `pnpm build` first")
 
 // 1. Patch a copy of dist that sits at the same depth as dist/, so `../../package.json` and
 //    node_modules still resolve from the repository while bundling.
-const patchedDir = join(root, 'dist-single-src');
-rmSync(patchedDir, { recursive: true, force: true });
-cpSync(join(root, 'dist'), patchedDir, { recursive: true });
-const cleanup = () => rmSync(patchedDir, { recursive: true, force: true });
+const patchedDir = join(root, "dist-single-src")
+rmSync(patchedDir, { recursive: true, force: true })
+cpSync(join(root, "dist"), patchedDir, { recursive: true })
+const cleanup = () => rmSync(patchedDir, { recursive: true, force: true })
 
-const jsFiles = [];
-(function walk(dir) {
+const jsFiles = []
+;(function walk(dir) {
   for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) walk(p);
-    else if (p.endsWith('.js')) jsFiles.push(p);
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) walk(p)
+    else if (p.endsWith(".js")) jsFiles.push(p)
   }
-})(patchedDir);
+})(patchedDir)
 
-const DECLARATION = /^[ \t]*(?:export )?const require = createRequire\(import\.meta\.url\);\r?\n/gm;
-const GUARD = /if \(process\.argv\[1\] && path\.resolve\(process\.argv\[1\]\) === fileURLToPath\(import\.meta\.url\)\) \{\s*runCli\(\);\s*\}/g;
-let requireCalls = 0;
-let guards = 0;
+const DECLARATION = /^[ \t]*(?:export )?const require = createRequire\(import\.meta\.url\);\r?\n/gm
+const GUARD = /if \(process\.argv\[1\] && path\.resolve\(process\.argv\[1\]\) === fileURLToPath\(import\.meta\.url\)\) \{\s*runCli\(\);\s*\}/g
+let requireCalls = 0
+let guards = 0
 for (const file of jsFiles) {
-  let text = readFileSync(file, 'utf8');
-  const before = text;
-  text = text.replace(DECLARATION, '');
-  text = text.replaceAll('createRequire(import.meta.url)(', () => { requireCalls++; return 'require('; });
-  if (file.endsWith(join('cli', 'index.js'))) {
-    text = text.replace(GUARD, () => { guards++; return '/* entry check removed: hagicode-entry.mjs calls runCli() */'; });
+  let text = readFileSync(file, "utf8")
+  const before = text
+  text = text.replace(DECLARATION, "")
+  text = text.replaceAll("createRequire(import.meta.url)(", () => {
+    requireCalls++
+    return "require("
+  })
+  if (file.endsWith(join("cli", "index.js"))) {
+    text = text.replace(GUARD, () => {
+      guards++
+      return "/* entry check removed: hagicode-entry.mjs calls runCli() */"
+    })
   }
   // A new call shape would otherwise ship a file that fails at run time.
-  if (text.includes('createRequire(import.meta.url)')) die(`unhandled createRequire(import.meta.url) in ${relative(root, file)}`);
-  if (text !== before) writeFileSync(file, text);
+  if (text.includes("createRequire(import.meta.url)")) die(`unhandled createRequire(import.meta.url) in ${relative(root, file)}`)
+  if (text !== before) writeFileSync(file, text)
 }
-if (requireCalls < 1) die('found no createRequire(import.meta.url)(...) calls to rewrite; the upstream layout changed');
-if (guards !== 1) die(`expected exactly one "run when executed directly" check in dist/cli/index.js, found ${guards}`);
+if (requireCalls < 1) die("found no createRequire(import.meta.url)(...) calls to rewrite; the upstream layout changed")
+if (guards !== 1) die(`expected exactly one "run when executed directly" check in dist/cli/index.js, found ${guards}`)
 
 // 2. Schemas, embedded as text (same rules as upstream's binary build), and the entry that uses them.
-const schemasDir = join(root, 'schemas');
-const files = {};
+const schemasDir = join(root, "schemas")
+const files = {}
 for (const rel of readdirSync(schemasDir, { recursive: true, withFileTypes: true })
   .filter((e) => e.isFile())
-  .map((e) => relative(schemasDir, join(e.parentPath, e.name)).split(sep).join('/'))
+  .map((e) => relative(schemasDir, join(e.parentPath, e.name)).split(sep).join("/"))
   .sort()) {
-  const bytes = readFileSync(join(schemasDir, rel));
-  const content = bytes.toString('utf8');
-  if (!Buffer.from(content, 'utf8').equals(bytes)) die(`schemas/${rel} is not UTF-8 text and cannot be embedded`);
-  files[rel] = content;
+  const bytes = readFileSync(join(schemasDir, rel))
+  const content = bytes.toString("utf8")
+  if (!Buffer.from(content, "utf8").equals(bytes)) die(`schemas/${rel} is not UTF-8 text and cannot be embedded`)
+  files[rel] = content
 }
-if (!Object.keys(files).some((f) => f.endsWith('schema.yaml'))) die('no schema.yaml found under schemas/');
-const hash = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16);
+if (!Object.keys(files).some((f) => f.endsWith("schema.yaml"))) die("no schema.yaml found under schemas/")
+const hash = createHash("sha256").update(JSON.stringify(files)).digest("hex").slice(0, 16)
 
 const entry = `// Generated by scripts/hagicode-single-file.mjs
 import fs from 'node:fs';
@@ -154,150 +161,196 @@ setPackageSchemasDir(() => {
   return schemasDir;
 });
 runCli();
-`;
-writeFileSync(join(patchedDir, 'hagicode-entry.mjs'), entry);
+`
+writeFileSync(join(patchedDir, "hagicode-entry.mjs"), entry)
 
 // 3. Bundle.
-mkdirSync(outDir, { recursive: true });
-const outFile = join(outDir, 'openspec.mjs');
-const work = mkdtempSync(join(tmpdir(), 'openspec-single-'));
-const metaFile = join(work, 'meta.json');
-const banner = "import {createRequire as __cr} from 'node:module';const require=__cr(import.meta.url);";
-const bundle = spawnSync('pnpm', [
-  'dlx', ESBUILD, join(patchedDir, 'hagicode-entry.mjs'),
-  '--bundle', '--platform=node', '--format=esm', '--target=node22',
-  `--banner:js=${banner}`, '--legal-comments=none',
-  `--metafile=${metaFile}`, `--outfile=${outFile}`, '--log-level=warning',
-], { cwd: root, stdio: 'inherit' });
-cleanup();
-if (bundle.status !== 0) die('esbuild failed');
-let body = readFileSync(outFile, 'utf8');
-if (body.includes(root)) die(`openspec.mjs embeds the build path ${root}`);
-body = body.replace(/^#!.*\n/, '');
-writeFileSync(outFile, `#!/usr/bin/env node\n${body}`);
-chmodSync(outFile, 0o755);
+mkdirSync(outDir, { recursive: true })
+const outFile = join(outDir, "openspec.mjs")
+const work = mkdtempSync(join(tmpdir(), "openspec-single-"))
+const metaFile = join(work, "meta.json")
+const banner = "import {createRequire as __cr} from 'node:module';const require=__cr(import.meta.url);"
+const bundle = spawnSync(
+  "pnpm",
+  [
+    "dlx",
+    ESBUILD,
+    join(patchedDir, "hagicode-entry.mjs"),
+    "--bundle",
+    "--platform=node",
+    "--format=esm",
+    "--target=node22",
+    `--banner:js=${banner}`,
+    "--legal-comments=none",
+    `--metafile=${metaFile}`,
+    `--outfile=${outFile}`,
+    "--log-level=warning",
+  ],
+  { cwd: root, stdio: "inherit" },
+)
+cleanup()
+if (bundle.status !== 0) die("esbuild failed")
+let body = readFileSync(outFile, "utf8")
+if (body.includes(root)) die(`openspec.mjs embeds the build path ${root}`)
+body = body.replace(/^#!.*\n/, "")
+writeFileSync(outFile, `#!/usr/bin/env node\n${body}`)
+chmodSync(outFile, 0o755)
 
 // 4. Third-party notices for every package that really ended up in the file.
-const meta = JSON.parse(readFileSync(metaFile, 'utf8'));
-const pkgRoots = new Map();
+const meta = JSON.parse(readFileSync(metaFile, "utf8"))
+const pkgRoots = new Map()
 for (const input of Object.keys(Object.values(meta.outputs)[0].inputs)) {
-  let dir = dirname(resolve(root, input));
+  let dir = dirname(resolve(root, input))
   while (dir !== root && dir !== dirname(dir)) {
-    const pj = join(dir, 'package.json');
-    if (existsSync(pj) && dir.split(sep).includes('node_modules')) {
-      const p = JSON.parse(readFileSync(pj, 'utf8'));
-      if (p.name) { pkgRoots.set(`${p.name}@${p.version}`, { dir, p }); break; }
+    const pj = join(dir, "package.json")
+    if (existsSync(pj) && dir.split(sep).includes("node_modules")) {
+      const p = JSON.parse(readFileSync(pj, "utf8"))
+      if (p.name) {
+        pkgRoots.set(`${p.name}@${p.version}`, { dir, p })
+        break
+      }
     }
-    dir = dirname(dir);
+    dir = dirname(dir)
   }
 }
 // Some packages ship a pre-minified bundle with their own dependencies already inlined, which esbuild
 // cannot see (for example `skills`, which carries tar). Include the declared dependencies of every bundled
 // package, transitively, so no notice is missing (over-inclusion is harmless, omission is not).
 for (const [, { dir, p }] of [...pkgRoots]) {
-  const queue = Object.keys(p.dependencies ?? {}).map((d) => ({ d, from: dir }));
+  const queue = Object.keys(p.dependencies ?? {}).map((d) => ({ d, from: dir }))
   while (queue.length) {
-    const { d, from } = queue.pop();
-    const real = realpathSync(from);
-    const nm = real.slice(0, real.lastIndexOf(`${sep}node_modules${sep}`) + '/node_modules'.length);
-    const hit = [join(nm, d), join(real, 'node_modules', d)].find((c) => existsSync(join(c, 'package.json')));
-    if (!hit) die(`declared dependency ${d} of a bundled package is not installed`);
-    const found = realpathSync(hit);
-    const dp = JSON.parse(readFileSync(join(found, 'package.json'), 'utf8'));
-    const id = `${dp.name}@${dp.version}`;
-    if (pkgRoots.has(id)) continue;
-    pkgRoots.set(id, { dir: found, p: dp });
-    for (const sub of Object.keys(dp.dependencies ?? {})) queue.push({ d: sub, from: found });
+    const { d, from } = queue.pop()
+    const real = realpathSync(from)
+    const nm = real.slice(0, real.lastIndexOf(`${sep}node_modules${sep}`) + "/node_modules".length)
+    const hit = [join(nm, d), join(real, "node_modules", d)].find((c) => existsSync(join(c, "package.json")))
+    if (!hit) die(`declared dependency ${d} of a bundled package is not installed`)
+    const found = realpathSync(hit)
+    const dp = JSON.parse(readFileSync(join(found, "package.json"), "utf8"))
+    const id = `${dp.name}@${dp.version}`
+    if (pkgRoots.has(id)) continue
+    pkgRoots.set(id, { dir: found, p: dp })
+    for (const sub of Object.keys(dp.dependencies ?? {})) queue.push({ d: sub, from: found })
   }
 }
-const licenseFile = (dir) => readdirSync(dir).find((f) => /^(licen[cs]e|copying|notice)(\..*)?$/i.test(f));
-const notices = ['# Third-party notices', '',
+const licenseFile = (dir) => readdirSync(dir).find((f) => /^(licen[cs]e|copying|notice)(\..*)?$/i.test(f))
+const notices = [
+  "# Third-party notices",
+  "",
   `This file accompanies \`openspec.mjs\`, a single-file build of \`${pkg.name}@${pkg.version}\``,
-  '(https://github.com/Fission-AI/OpenSpec, MIT License, Copyright (c) 2025 FISSION AI INC).',
-  'It lists every package whose code is included in that file.', ''];
-const missing = [];
+  "(https://github.com/Fission-AI/OpenSpec, MIT License, Copyright (c) 2025 FISSION AI INC).",
+  "It lists every package whose code is included in that file.",
+  "",
+]
+const missing = []
 for (const [id, { dir, p }] of [...pkgRoots].sort(([a], [b]) => a.localeCompare(b))) {
-  const lf = licenseFile(dir);
-  notices.push('---', '', `## ${id}`, '', `License: ${typeof p.license === 'string' ? p.license : JSON.stringify(p.license ?? 'UNKNOWN')}`);
-  if (p.repository) notices.push(`Repository: ${typeof p.repository === 'string' ? p.repository : p.repository.url}`);
-  notices.push('');
-  if (lf) notices.push('```text', readFileSync(join(dir, lf), 'utf8').trimEnd(), '```', '');
-  else { missing.push(id); notices.push('_No license file shipped in the package; see the repository above._', ''); }
+  const lf = licenseFile(dir)
+  notices.push("---", "", `## ${id}`, "", `License: ${typeof p.license === "string" ? p.license : JSON.stringify(p.license ?? "UNKNOWN")}`)
+  if (p.repository) notices.push(`Repository: ${typeof p.repository === "string" ? p.repository : p.repository.url}`)
+  notices.push("")
+  if (lf) notices.push("```text", readFileSync(join(dir, lf), "utf8").trimEnd(), "```", "")
+  else {
+    missing.push(id)
+    notices.push("_No license file shipped in the package; see the repository above._", "")
+  }
   // A package may list code that its own build already inlined (the `skills` package does).
-  const gz = join(dir, 'dist', 'THIRD-PARTY-LICENSES.md.gz');
-  if (existsSync(gz)) notices.push(`### Bundled inside ${id} (dist/THIRD-PARTY-LICENSES.md)`, '', gunzipSync(readFileSync(gz)).toString('utf8'), '');
+  const gz = join(dir, "dist", "THIRD-PARTY-LICENSES.md.gz")
+  if (existsSync(gz)) notices.push(`### Bundled inside ${id} (dist/THIRD-PARTY-LICENSES.md)`, "", gunzipSync(readFileSync(gz)).toString("utf8"), "")
 }
-writeFileSync(join(outDir, 'THIRD-PARTY-NOTICES.md'), notices.join('\n'));
-cpSync(join(root, 'LICENSE'), join(outDir, 'LICENSE'));
-if (missing.length) console.warn(`warning: no license file in: ${missing.join(', ')}`);
+writeFileSync(join(outDir, "THIRD-PARTY-NOTICES.md"), notices.join("\n"))
+cpSync(join(root, "LICENSE"), join(outDir, "LICENSE"))
+if (missing.length) console.warn(`warning: no license file in: ${missing.join(", ")}`)
 
 // 5. Checksum.
-const sha = createHash('sha256').update(readFileSync(outFile)).digest('hex');
-writeFileSync(`${outFile}.sha256`, `${sha}  openspec.mjs\n`);
+const sha = createHash("sha256").update(readFileSync(outFile)).digest("hex")
+writeFileSync(`${outFile}.sha256`, `${sha}  openspec.mjs\n`)
 
 // 6. Equivalence check against the unbundled build, from an empty directory with an empty home.
-const isolated = mkdtempSync(join(tmpdir(), 'openspec-iso-'));
-cpSync(outFile, join(isolated, 'openspec.mjs'));
-const baseEnv = { PATH: process.env.PATH, NO_COLOR: '1', CI: '1', DO_NOT_TRACK: '1', OPENSPEC_TELEMETRY: '0', OPENSPEC_NO_UPDATE_CHECK: '1', NODE_DISABLE_COMPILE_CACHE: '1' };
+const isolated = mkdtempSync(join(tmpdir(), "openspec-iso-"))
+cpSync(outFile, join(isolated, "openspec.mjs"))
+const baseEnv = { PATH: process.env.PATH, NO_COLOR: "1", CI: "1", DO_NOT_TRACK: "1", OPENSPEC_TELEMETRY: "0", OPENSPEC_NO_UPDATE_CHECK: "1", NODE_DISABLE_COMPILE_CACHE: "1" }
 const fresh = () => {
-  const home = mkdtempSync(join(tmpdir(), 'openspec-home-'));
-  const project = join(home, 'project');
-  mkdirSync(project);
-  return { home, project, env: { ...baseEnv, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config'), XDG_DATA_HOME: join(home, '.local', 'share'), XDG_STATE_HOME: join(home, '.local', 'state') } };
-};
+  const home = mkdtempSync(join(tmpdir(), "openspec-home-"))
+  const project = join(home, "project")
+  mkdirSync(project)
+  return {
+    home,
+    project,
+    env: { ...baseEnv, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_DATA_HOME: join(home, ".local", "share"), XDG_STATE_HOME: join(home, ".local", "state") },
+  }
+}
 const run = (file, args, ctx) => {
-  const r = spawnSync(process.execPath, [file, ...args], { cwd: ctx.project, env: ctx.env, encoding: 'utf8' });
-  return { code: r.status, out: r.stdout, err: r.stderr };
-};
+  const r = spawnSync(process.execPath, [file, ...args], { cwd: ctx.project, env: ctx.env, encoding: "utf8" })
+  return { code: r.status, out: r.stdout, err: r.stderr }
+}
 const tree = (dir) => {
-  const out = [];
-  (function walk(d) {
+  const out = []
+  ;(function walk(d) {
     for (const name of readdirSync(d).sort()) {
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else out.push(`${relative(dir, p)}\t${createHash('sha256').update(readFileSync(p)).digest('hex')}`);
+      const p = join(d, name)
+      if (statSync(p).isDirectory()) walk(p)
+      else out.push(`${relative(dir, p)}\t${createHash("sha256").update(readFileSync(p)).digest("hex")}`)
     }
-  })(dir);
-  return out.join('\n');
-};
+  })(dir)
+  return out.join("\n")
+}
 // The only intended difference: where the schemas live (the package folder, or the folder the single file
 // extracts them to). Everything else must match byte for byte.
-const SCHEMAS_PATH = /[^\s]*?(?:\/schemas|\/single-file-schemas\/[0-9a-f]{16})(?=\/)/g;
-const normalise = (s, ctx) => s.split(ctx.home).join('<home>').replace(SCHEMAS_PATH, '<schemas>');
-const cases = [
-  ['--version'], ['--help'], ['schemas'], ['schemas', '--json'], ['templates'], ['list'], ['config', 'list'],
-  ['init', '--tools', 'claude'], ['list'], ['status'], ['validate', '--all'],
-];
-const unbundled = fresh();
-const bundled = fresh();
-let bad = 0;
+const SCHEMAS_PATH = /[^\s]*?(?:\/schemas|\/single-file-schemas\/[0-9a-f]{16})(?=\/)/g
+const normalise = (s, ctx) => s.split(ctx.home).join("<home>").replace(SCHEMAS_PATH, "<schemas>")
+const cases = [["--version"], ["--help"], ["schemas"], ["schemas", "--json"], ["templates"], ["list"], ["config", "list"], ["init", "--tools", "claude"], ["list"], ["status"], ["validate", "--all"]]
+const unbundled = fresh()
+const bundled = fresh()
+let bad = 0
 for (const args of cases) {
-  const a = run(join(root, 'bin', 'openspec.js'), args, unbundled);
-  const b = run(join(isolated, 'openspec.mjs'), args, bundled);
-  const ok = a.code === b.code && normalise(a.out, unbundled) === normalise(b.out, bundled) && normalise(a.err, unbundled) === normalise(b.err, bundled);
-  console.log(`${ok ? 'ok  ' : 'FAIL'} openspec ${args.join(' ')} (exit ${a.code}/${b.code}, ${a.out.length} bytes)`);
-  if (!ok) { bad++; console.log(`  unbundled: ${JSON.stringify(a).slice(0, 300)}\n  bundled:   ${JSON.stringify(b).slice(0, 300)}`); }
+  const a = run(join(root, "bin", "openspec.js"), args, unbundled)
+  const b = run(join(isolated, "openspec.mjs"), args, bundled)
+  const ok = a.code === b.code && normalise(a.out, unbundled) === normalise(b.out, bundled) && normalise(a.err, unbundled) === normalise(b.err, bundled)
+  console.log(`${ok ? "ok  " : "FAIL"} openspec ${args.join(" ")} (exit ${a.code}/${b.code}, ${a.out.length} bytes)`)
+  if (!ok) {
+    bad++
+    console.log(`  unbundled: ${JSON.stringify(a).slice(0, 300)}\n  bundled:   ${JSON.stringify(b).slice(0, 300)}`)
+  }
 }
 // Every template path the single file reports must exist and match the packaged schema file.
-const reported = run(join(isolated, 'openspec.mjs'), ['templates'], bundled).out.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('/'));
-const templatesOk = reported.length > 0 && reported.every((f) => existsSync(f) && readFileSync(f, 'utf8') === readFileSync(join(schemasDir, relative(dirname(dirname(dirname(f))), f)), 'utf8'));
-console.log(`${templatesOk ? 'ok  ' : 'FAIL'} extracted templates match the packaged schemas (${reported.length} files)`);
-if (!templatesOk) bad++;
-if (run(join(isolated, 'openspec.mjs'), ['--version'], bundled).out.trim() !== pkg.version) { bad++; console.log('FAIL --version differs from package.json'); }
+const reported = run(join(isolated, "openspec.mjs"), ["templates"], bundled)
+  .out.split("\n")
+  .map((l) => l.trim())
+  .filter((l) => l.startsWith("/"))
+const templatesOk = reported.length > 0 && reported.every((f) => existsSync(f) && readFileSync(f, "utf8") === readFileSync(join(schemasDir, relative(dirname(dirname(dirname(f))), f)), "utf8"))
+console.log(`${templatesOk ? "ok  " : "FAIL"} extracted templates match the packaged schemas (${reported.length} files)`)
+if (!templatesOk) bad++
+if (run(join(isolated, "openspec.mjs"), ["--version"], bundled).out.trim() !== pkg.version) {
+  bad++
+  console.log("FAIL --version differs from package.json")
+}
 // What `init` wrote must be identical, which also proves every template and schema is reachable.
-const treeA = tree(unbundled.project);
-const treeB = tree(bundled.project);
-const initialised = treeA.split('\n').filter(Boolean).length;
-console.log(`${treeA === treeB && initialised > 0 ? 'ok  ' : 'FAIL'} init output identical (${initialised} files)`);
-if (treeA !== treeB || initialised === 0) bad++;
-for (const dir of [work, isolated, unbundled.home, bundled.home]) rmSync(dir, { recursive: true, force: true });
-if (bad) die(`${bad} equivalence check(s) failed`);
+const treeA = tree(unbundled.project)
+const treeB = tree(bundled.project)
+const initialised = treeA.split("\n").filter(Boolean).length
+console.log(`${treeA === treeB && initialised > 0 ? "ok  " : "FAIL"} init output identical (${initialised} files)`)
+if (treeA !== treeB || initialised === 0) bad++
+for (const dir of [work, isolated, unbundled.home, bundled.home]) rmSync(dir, { recursive: true, force: true })
+if (bad) die(`${bad} equivalence check(s) failed`)
 
-let commit = 'unknown';
-try { commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } catch {}
-writeFileSync(join(outDir, 'build-info.json'), JSON.stringify({
-  name: pkg.name, upstreamVersion: pkg.version, upstreamCommit: commit,
-  esbuild: ESBUILD, builtWithNode: process.version, minimumNode: pkg.engines?.node ?? null,
-  sha256: sha, bundledPackages: [...pkgRoots.keys()].sort(),
-}, null, 2) + '\n');
-console.log(`\nsingle file: ${relative(root, outFile)}  sha256=${sha}  packages bundled=${pkgRoots.size}`);
+let commit = "unknown"
+try {
+  commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim()
+} catch {}
+writeFileSync(
+  join(outDir, "build-info.json"),
+  JSON.stringify(
+    {
+      name: pkg.name,
+      upstreamVersion: pkg.version,
+      upstreamCommit: commit,
+      esbuild: ESBUILD,
+      builtWithNode: process.version,
+      minimumNode: pkg.engines?.node ?? null,
+      sha256: sha,
+      bundledPackages: [...pkgRoots.keys()].sort(),
+    },
+    null,
+    2,
+  ) + "\n",
+)
+console.log(`\nsingle file: ${relative(root, outFile)}  sha256=${sha}  packages bundled=${pkgRoots.size}`)

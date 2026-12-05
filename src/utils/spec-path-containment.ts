@@ -1,7 +1,7 @@
-import * as nodeFs from 'fs';
-import path from 'path';
-import { OPENSPEC_DIR_NAME } from '../core/project-dir.js';
-import { FileSystemUtils } from './file-system.js';
+import * as nodeFs from "fs"
+import path from "path"
+import { OPENSPEC_DIR_NAME } from "../core/project-dir.js"
+import { FileSystemUtils } from "./file-system.js"
 
 /**
  * The project a specs root belongs to, or null when it cannot be named.
@@ -19,33 +19,25 @@ import { FileSystemUtils } from './file-system.js';
  * has no project to name, and containment stays at the specs root.
  */
 function findProjectRoot(specsRoot: string): string | null {
-  let current = path.resolve(specsRoot);
-  let below: string | null = null;
+  let current = path.resolve(specsRoot)
+  let below: string | null = null
   while (true) {
-    const parent = path.dirname(current);
+    const parent = path.dirname(current)
     if (parent === current) {
-      return null;
+      return null
     }
-    if (
-      path.basename(current) === OPENSPEC_DIR_NAME &&
-      (below === 'specs' || below === 'changes')
-    ) {
-      return parent;
+    if (path.basename(current) === OPENSPEC_DIR_NAME && (below === "specs" || below === "changes")) {
+      return parent
     }
-    below = path.basename(current);
-    current = parent;
+    below = path.basename(current)
+    current = parent
   }
 }
 
 /** Path-segment containment on the paths as written, without resolving links. */
 function isLexicallyWithin(allowedDirectory: string, targetPath: string): boolean {
-  const relative = path.relative(path.resolve(allowedDirectory), path.resolve(targetPath));
-  return (
-    relative === '' ||
-    (relative !== '..' &&
-      !relative.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relative))
-  );
+  const relative = path.relative(path.resolve(allowedDirectory), path.resolve(targetPath))
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
 }
 
 /**
@@ -59,33 +51,29 @@ function isLexicallyWithin(allowedDirectory: string, targetPath: string): boolea
  * `outsideError` is rethrown when the file is not a link at all, so a path
  * that simply escapes its root keeps reporting that.
  */
-function assertLinkedSpecFileInProject(
-  root: string,
-  specFile: string,
-  outsideError: unknown
-): void {
-  const projectRoot = findProjectRoot(root);
+function assertLinkedSpecFileInProject(root: string, specFile: string, outsideError: unknown): void {
+  const projectRoot = findProjectRoot(root)
   if (projectRoot === null) {
-    throw outsideError;
+    throw outsideError
   }
 
-  const resolvedFile = path.resolve(specFile);
-  let isLink = false;
+  const resolvedFile = path.resolve(specFile)
+  let isLink = false
   try {
-    isLink = nodeFs.lstatSync(resolvedFile).isSymbolicLink();
+    isLink = nodeFs.lstatSync(resolvedFile).isSymbolicLink()
   } catch {
-    isLink = false;
+    isLink = false
   }
   if (!isLink) {
-    throw outsideError;
+    throw outsideError
   }
 
   // Only where the link points is the project's choice. The directory holding
   // it must still be reached from inside the root.
-  FileSystemUtils.assertPathWithin(root, path.dirname(resolvedFile));
+  FileSystemUtils.assertPathWithin(root, path.dirname(resolvedFile))
   // Canonicalizes through the link, so a target outside the project is refused
   // and a dangling link - which cannot be proven contained - fails loudly.
-  FileSystemUtils.assertPathWithin(projectRoot, resolvedFile);
+  FileSystemUtils.assertPathWithin(projectRoot, resolvedFile)
 }
 
 /**
@@ -99,9 +87,9 @@ function assertLinkedSpecFileInProject(
  */
 export function assertSpecFileWithin(root: string, specFile: string): void {
   try {
-    FileSystemUtils.assertPathWithin(root, specFile);
+    FileSystemUtils.assertPathWithin(root, specFile)
   } catch (error) {
-    assertLinkedSpecFileInProject(root, specFile, error);
+    assertLinkedSpecFileInProject(root, specFile, error)
   }
 }
 
@@ -111,22 +99,22 @@ export function assertSpecFileWithin(root: string, specFile: string): void {
  * then the file's own trust root.
  */
 export function assertDiscoveredSpecFile(specsRoot: string, specFile: string): void {
-  const capabilityDir = path.dirname(path.resolve(specFile));
+  const capabilityDir = path.dirname(path.resolve(specFile))
   try {
-    FileSystemUtils.assertPathWithin(specsRoot, specFile);
-    return;
+    FileSystemUtils.assertPathWithin(specsRoot, specFile)
+    return
   } catch (error) {
     // The capability directory is the file's own trust root only while it is
     // addressed from inside the specs root: the link it may be is deliberate,
     // a `..` out of the root is not.
     if (isLexicallyWithin(specsRoot, capabilityDir)) {
       try {
-        FileSystemUtils.assertPathWithin(capabilityDir, specFile);
-        return;
+        FileSystemUtils.assertPathWithin(capabilityDir, specFile)
+        return
       } catch {
         // Not a file of its own capability either; the link rule decides.
       }
     }
-    assertLinkedSpecFileInProject(specsRoot, specFile, error);
+    assertLinkedSpecFileInProject(specsRoot, specFile, error)
   }
 }

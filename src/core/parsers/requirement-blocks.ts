@@ -1,17 +1,17 @@
-import { buildCodeFenceMask, SCENARIO_HEADER } from './requirement-text.js';
+import { buildCodeFenceMask, SCENARIO_HEADER } from "./requirement-text.js"
 
 export interface RequirementBlock {
-  headerLine: string; // e.g., '### Requirement: Something'
-  name: string; // e.g., 'Something'
-  raw: string; // full block including headerLine and following content
+  headerLine: string // e.g., '### Requirement: Something'
+  name: string // e.g., 'Something'
+  raw: string // full block including headerLine and following content
 }
 
 export interface RequirementsSectionParts {
-  before: string;
-  headerLine: string; // the '## Requirements' line
-  preamble: string; // content between headerLine and first requirement block
-  bodyBlocks: RequirementBlock[]; // parsed requirement blocks in order
-  after: string;
+  before: string
+  headerLine: string // the '## Requirements' line
+  preamble: string // content between headerLine and first requirement block
+  bodyBlocks: RequirementBlock[] // parsed requirement blocks in order
+  after: string
 }
 
 /**
@@ -21,15 +21,15 @@ export interface RequirementsSectionParts {
  * `[ \t]` rather than `\s` keeps an NBSP-separated run in the title.
  */
 export function stripClosingSequence(title: string): string {
-  return title.replace(/[ \t]+#+[ \t]*$/, '').trim();
+  return title.replace(/[ \t]+#+[ \t]*$/, "").trim()
 }
 
 /** The main spec's `## Requirements` header, closing run allowed (`## Requirements ##`). */
-export const REQUIREMENTS_SECTION_HEADER_REGEX = /^##\s+Requirements(?:[ \t]+#+)?\s*$/i;
+export const REQUIREMENTS_SECTION_HEADER_REGEX = /^##\s+Requirements(?:[ \t]+#+)?\s*$/i
 
 export function normalizeRequirementName(name: string): string {
   // `### Requirement: Foo ###` names the requirement `Foo`.
-  return stripClosingSequence(name);
+  return stripClosingSequence(name)
 }
 
 /**
@@ -41,93 +41,91 @@ export function normalizeRequirementName(name: string): string {
  * requirements.
  */
 export function foldRequirementName(name: string): string {
-  return normalizeRequirementName(name).toLowerCase().replace(/\s+/g, ' ');
+  return normalizeRequirementName(name).toLowerCase().replace(/\s+/g, " ")
 }
 
 /** The canonical requirement header the delta reader recognizes. */
-const REQUIREMENT_HEADER_REGEX = /^###\s*Requirement:\s*(.+)\s*$/i;
+const REQUIREMENT_HEADER_REGEX = /^###\s*Requirement:\s*(.+)\s*$/i
 
 /**
  * Extracts the Requirements section from a spec file and parses requirement blocks.
  */
 export function extractRequirementsSection(content: string): RequirementsSectionParts {
-  const normalized = normalizeLineEndings(content);
-  const lines = normalized.split('\n');
-  const fenceMask = buildCodeFenceMask(lines);
-  const reqHeaderIndex = lines.findIndex((l, i) => !fenceMask[i] && REQUIREMENTS_SECTION_HEADER_REGEX.test(l));
+  const normalized = normalizeLineEndings(content)
+  const lines = normalized.split("\n")
+  const fenceMask = buildCodeFenceMask(lines)
+  const reqHeaderIndex = lines.findIndex((l, i) => !fenceMask[i] && REQUIREMENTS_SECTION_HEADER_REGEX.test(l))
 
   if (reqHeaderIndex === -1) {
     // No requirements section; create an empty one at the end
-    const before = content.trimEnd();
-    const headerLine = '## Requirements';
+    const before = content.trimEnd()
+    const headerLine = "## Requirements"
     return {
-      before: before ? before + '\n\n' : '',
+      before: before ? before + "\n\n" : "",
       headerLine,
-      preamble: '',
+      preamble: "",
       bodyBlocks: [],
-      after: '\n',
-    };
+      after: "\n",
+    }
   }
 
   // Find end of this section: next line that starts with '## ' at same or higher level
-  let endIndex = lines.length;
+  let endIndex = lines.length
   for (let i = reqHeaderIndex + 1; i < lines.length; i++) {
     if (!fenceMask[i] && /^##\s+/.test(lines[i])) {
-      endIndex = i;
-      break;
+      endIndex = i
+      break
     }
   }
 
-  const before = lines.slice(0, reqHeaderIndex).join('\n');
-  const headerLine = lines[reqHeaderIndex];
-  const sectionBodyLines = lines.slice(reqHeaderIndex + 1, endIndex);
-  const sectionBodyMask = fenceMask.slice(reqHeaderIndex + 1, endIndex);
-  const isRequirementHeader = (cursor: number): boolean =>
-    !sectionBodyMask[cursor] && REQUIREMENT_HEADER_REGEX.test(sectionBodyLines[cursor]);
-  const isTopLevelHeader = (cursor: number): boolean =>
-    !sectionBodyMask[cursor] && /^##\s+/.test(sectionBodyLines[cursor]);
+  const before = lines.slice(0, reqHeaderIndex).join("\n")
+  const headerLine = lines[reqHeaderIndex]
+  const sectionBodyLines = lines.slice(reqHeaderIndex + 1, endIndex)
+  const sectionBodyMask = fenceMask.slice(reqHeaderIndex + 1, endIndex)
+  const isRequirementHeader = (cursor: number): boolean => !sectionBodyMask[cursor] && REQUIREMENT_HEADER_REGEX.test(sectionBodyLines[cursor])
+  const isTopLevelHeader = (cursor: number): boolean => !sectionBodyMask[cursor] && /^##\s+/.test(sectionBodyLines[cursor])
 
   // Parse requirement blocks within section body
-  const blocks: RequirementBlock[] = [];
-  let cursor = 0;
-  let preambleLines: string[] = [];
+  const blocks: RequirementBlock[] = []
+  let cursor = 0
+  let preambleLines: string[] = []
 
   // Collect preamble lines until first requirement header
   while (cursor < sectionBodyLines.length && !isRequirementHeader(cursor)) {
-    preambleLines.push(sectionBodyLines[cursor]);
-    cursor++;
+    preambleLines.push(sectionBodyLines[cursor])
+    cursor++
   }
 
   while (cursor < sectionBodyLines.length) {
-    const headerLineCandidate = sectionBodyLines[cursor];
+    const headerLineCandidate = sectionBodyLines[cursor]
     if (!isRequirementHeader(cursor)) {
       // Not a requirement header; skip line defensively
-      cursor++;
-      continue;
+      cursor++
+      continue
     }
-    const headerMatch = headerLineCandidate.match(REQUIREMENT_HEADER_REGEX)!;
-    const name = normalizeRequirementName(headerMatch[1]);
-    cursor++;
+    const headerMatch = headerLineCandidate.match(REQUIREMENT_HEADER_REGEX)!
+    const name = normalizeRequirementName(headerMatch[1])
+    cursor++
     // Gather lines until next requirement header or end of section
-    const bodyLines: string[] = [headerLineCandidate];
+    const bodyLines: string[] = [headerLineCandidate]
     while (cursor < sectionBodyLines.length && !isRequirementHeader(cursor) && !isTopLevelHeader(cursor)) {
-      bodyLines.push(sectionBodyLines[cursor]);
-      cursor++;
+      bodyLines.push(sectionBodyLines[cursor])
+      cursor++
     }
-    const raw = bodyLines.join('\n').trimEnd();
-    blocks.push({ headerLine: headerLineCandidate, name, raw });
+    const raw = bodyLines.join("\n").trimEnd()
+    blocks.push({ headerLine: headerLineCandidate, name, raw })
   }
 
-  const after = lines.slice(endIndex).join('\n');
-  const preamble = preambleLines.join('\n').trimEnd();
+  const after = lines.slice(endIndex).join("\n")
+  const preamble = preambleLines.join("\n").trimEnd()
 
   return {
-    before: before.trimEnd() ? before + '\n' : before,
+    before: before.trimEnd() ? before + "\n" : before,
     headerLine,
     preamble,
     bodyBlocks: blocks,
-    after: after.startsWith('\n') ? after : '\n' + after,
-  };
+    after: after.startsWith("\n") ? after : "\n" + after,
+  }
 }
 
 /**
@@ -136,9 +134,9 @@ export function extractRequirementsSection(content: string): RequirementsSection
  * skips over it. Surfaced as an INFO note by `validate <change>` (#498).
  */
 export interface SkippedHeader {
-  header: string; // header text without the leading ###
-  section: string; // the ## section title as written
-  line: number; // 1-based line number in the delta file
+  header: string // header text without the leading ###
+  section: string // the ## section title as written
+  line: number // 1-based line number in the delta file
 }
 
 /**
@@ -156,9 +154,9 @@ export interface SkippedHeader {
  * refuse, rather than guess a pairing and rewrite the spec from it.
  */
 export interface UnpairedRename {
-  side: 'FROM' | 'TO';
-  name: string; // requirement name as written
-  line: number; // 1-based line number in the delta file
+  side: "FROM" | "TO"
+  name: string // requirement name as written
+  line: number // 1-based line number in the delta file
 }
 
 /**
@@ -174,9 +172,9 @@ export interface UnpairedRename {
  * since #498 (`skippedHeaders`), while the costlier one said nothing at all.
  */
 export interface OrphanedRequirement {
-  name: string; // requirement name as written
-  section: string | null; // the `## ` section it sits under, or null above the first one
-  line: number; // 1-based line number in the delta file
+  name: string // requirement name as written
+  section: string | null // the `## ` section it sits under, or null above the first one
+  line: number // 1-based line number in the delta file
 }
 
 /**
@@ -185,39 +183,39 @@ export interface OrphanedRequirement {
  * in ADDED/MODIFIED. `section` is null for text above the first `## `.
  */
 export interface UnappliedContent {
-  section: string | null;
-  line: number; // 1-based: the section header, or the first line of leading prose
+  section: string | null
+  line: number // 1-based: the section header, or the first line of leading prose
 }
 
 export interface DeltaPlan {
-  added: RequirementBlock[];
-  modified: RequirementBlock[];
-  removed: string[]; // requirement names
+  added: RequirementBlock[]
+  modified: RequirementBlock[]
+  removed: string[] // requirement names
   // Raw `### Requirement:` blocks from the REMOVED section, when the delta used
   // the header form. Names alone drop the authored Reason/Migration text that a
   // reader of the removal needs. Empty for the bullet-list form, which has none.
-  removedBlocks: RequirementBlock[];
-  renamed: Array<{ from: string; to: string }>;
+  removedBlocks: RequirementBlock[]
+  renamed: Array<{ from: string; to: string }>
   /** FROM:/TO: lines in RENAMED that never formed a pair. */
-  unpairedRenames: UnpairedRename[];
+  unpairedRenames: UnpairedRename[]
   /** Canonical requirement blocks written outside every delta section. */
-  orphanedRequirements: OrphanedRequirement[];
-  unappliedContent: UnappliedContent[];
+  orphanedRequirements: OrphanedRequirement[]
+  unappliedContent: UnappliedContent[]
   /** The file opens with a frontmatter block, which archive leaves in the change. */
-  hasFrontmatter: boolean;
-  skippedHeaders: SkippedHeader[]; // non-canonical ### headers the reader skipped
+  hasFrontmatter: boolean
+  skippedHeaders: SkippedHeader[] // non-canonical ### headers the reader skipped
   sectionPresence: {
-    added: boolean;
-    modified: boolean;
-    removed: boolean;
-    renamed: boolean;
-  };
+    added: boolean
+    modified: boolean
+    removed: boolean
+    renamed: boolean
+  }
 }
 
 function normalizeLineEndings(content: string): string {
   // Strip a UTF-8 BOM: Windows editors and PowerShell redirects prepend one,
   // and it would keep the first line's `## ADDED Requirements` from matching.
-  return content.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  return content.replace(/^﻿/, "").replace(/\r\n?/g, "\n")
 }
 
 /**
@@ -226,54 +224,50 @@ function normalizeLineEndings(content: string): string {
  * detecting Markdown structure).
  */
 interface SectionBody {
-  lines: string[];
-  fenceMask: boolean[];
-  bodyStartLine: number;
+  lines: string[]
+  fenceMask: boolean[]
+  bodyStartLine: number
 }
 
 /**
  * Parse a delta-formatted spec change file content into a DeltaPlan with raw blocks.
  */
 export function parseDeltaSpec(content: string): DeltaPlan {
-  const normalized = normalizeLineEndings(content);
-  const lines = normalized.split('\n');
+  const normalized = normalizeLineEndings(content)
+  const lines = normalized.split("\n")
   // Blanked rather than cut, so every reported line number still matches the file.
-  const frontmatterEnd = findFrontmatterEnd(lines);
-  lines.fill('', 0, frontmatterEnd);
-  const fenceMask = buildCodeFenceMask(lines);
-  const sections = splitTopLevelSections(lines, fenceMask);
-  const addedLookup = getSectionsCaseInsensitive(sections, 'ADDED Requirements');
-  const modifiedLookup = getSectionsCaseInsensitive(sections, 'MODIFIED Requirements');
-  const removedLookup = getSectionsCaseInsensitive(sections, 'REMOVED Requirements');
-  const renamedLookup = getSectionsCaseInsensitive(sections, 'RENAMED Requirements');
-  const skippedHeaders: SkippedHeader[] = [];
+  const frontmatterEnd = findFrontmatterEnd(lines)
+  lines.fill("", 0, frontmatterEnd)
+  const fenceMask = buildCodeFenceMask(lines)
+  const sections = splitTopLevelSections(lines, fenceMask)
+  const addedLookup = getSectionsCaseInsensitive(sections, "ADDED Requirements")
+  const modifiedLookup = getSectionsCaseInsensitive(sections, "MODIFIED Requirements")
+  const removedLookup = getSectionsCaseInsensitive(sections, "REMOVED Requirements")
+  const renamedLookup = getSectionsCaseInsensitive(sections, "RENAMED Requirements")
+  const skippedHeaders: SkippedHeader[] = []
   const added = addedLookup.bodies.flatMap((body) =>
     parseRequirementBlocksFromSection(body, {
       section: addedLookup.title,
       bodyStartLine: body.bodyStartLine,
       sink: skippedHeaders,
-    })
-  );
+    }),
+  )
   const modified = modifiedLookup.bodies.flatMap((body) =>
     parseRequirementBlocksFromSection(body, {
       section: modifiedLookup.title,
       bodyStartLine: body.bodyStartLine,
       sink: skippedHeaders,
-    })
-  );
-  const removedNames = removedLookup.bodies.flatMap((body) => parseRemovedNames(body));
-  const removedBlocks = removedLookup.bodies.flatMap((body) =>
-    parseRequirementBlocksFromSection(body)
-  );
+    }),
+  )
+  const removedNames = removedLookup.bodies.flatMap((body) => parseRemovedNames(body))
+  const removedBlocks = removedLookup.bodies.flatMap((body) => parseRequirementBlocksFromSection(body))
   // Pairs are read per section, so a FROM in one copy of the header can never
   // pair with a TO in another: a FROM left pending at the end of one copy is
   // reported as unpaired rather than carried into the next.
-  const unpairedRenames: UnpairedRename[] = [];
-  const renamedPairs = renamedLookup.bodies.flatMap((body) =>
-    parseRenamedPairs(body, unpairedRenames)
-  );
-  unpairedRenames.sort((a, b) => a.line - b.line);
-  skippedHeaders.sort((a, b) => a.line - b.line);
+  const unpairedRenames: UnpairedRename[] = []
+  const renamedPairs = renamedLookup.bodies.flatMap((body) => parseRenamedPairs(body, unpairedRenames))
+  unpairedRenames.sort((a, b) => a.line - b.line)
+  skippedHeaders.sort((a, b) => a.line - b.line)
   return {
     added,
     modified,
@@ -291,7 +285,7 @@ export function parseDeltaSpec(content: string): DeltaPlan {
       removed: removedLookup.found,
       renamed: renamedLookup.found,
     },
-  };
+  }
 }
 
 /**
@@ -301,11 +295,7 @@ export function parseDeltaSpec(content: string): DeltaPlan {
  * as a delta section here while the reader ignores it, and the requirements
  * under it would be dropped without this warning.
  */
-const DELTA_SECTION_TITLES = new Set(
-  ['ADDED Requirements', 'MODIFIED Requirements', 'REMOVED Requirements', 'RENAMED Requirements'].map(
-    (title) => title.toLowerCase()
-  )
-);
+const DELTA_SECTION_TITLES = new Set(["ADDED Requirements", "MODIFIED Requirements", "REMOVED Requirements", "RENAMED Requirements"].map((title) => title.toLowerCase()))
 
 /**
  * True when an orphaned requirement sits under a `## ... Requirements` header
@@ -316,11 +306,7 @@ const DELTA_SECTION_TITLES = new Set(
  * (`## Notes`, `## Behavior`) or above the first `## ` stay warnings.
  */
 export function isUnrecognizedDeltaSection(section: string | null): boolean {
-  return (
-    section !== null &&
-    /\brequirements?$/i.test(section) &&
-    !DELTA_SECTION_TITLES.has(section.toLowerCase())
-  );
+  return section !== null && /\brequirements?$/i.test(section) && !DELTA_SECTION_TITLES.has(section.toLowerCase())
 }
 
 /**
@@ -333,41 +319,39 @@ export function isUnrecognizedDeltaSection(section: string | null): boolean {
  * inside a markdown example is not mistaken for an authored one, and so are
  * HTML comments, so a commented-out draft is not reported as dropped.
  */
-function findOrphanedRequirements(
-  lines: string[],
-  fenceMask: boolean[]
-): OrphanedRequirement[] {
-  const orphans: OrphanedRequirement[] = [];
-  const masked = maskHtmlComments(lines, fenceMask);
-  let section: string | null = null;
+function findOrphanedRequirements(lines: string[], fenceMask: boolean[]): OrphanedRequirement[] {
+  const orphans: OrphanedRequirement[] = []
+  const masked = maskHtmlComments(lines, fenceMask)
+  let section: string | null = null
   for (let i = 0; i < lines.length; i++) {
-    if (fenceMask[i]) continue;
+    if (fenceMask[i]) continue
     // The same `## ` test splitTopLevelSections uses, so both agree on sections.
-    const sectionMatch = lines[i].match(/^(##)\s+(.+)$/);
+    const sectionMatch = lines[i].match(/^(##)\s+(.+)$/)
     if (sectionMatch) {
-      section = stripClosingSequence(sectionMatch[2]);
-      continue;
+      section = stripClosingSequence(sectionMatch[2])
+      continue
     }
-    if (section !== null && DELTA_SECTION_TITLES.has(section.toLowerCase())) continue;
-    const header = masked[i].match(REQUIREMENT_HEADER_REGEX);
+    if (section !== null && DELTA_SECTION_TITLES.has(section.toLowerCase())) continue
+    const header = masked[i].match(REQUIREMENT_HEADER_REGEX)
     if (header) {
       orphans.push({
         name: normalizeRequirementName(header[1]),
         section,
         line: i + 1,
-      });
+      })
     }
   }
-  return orphans;
+  return orphans
 }
 
 export function describeUnappliedContent(content: UnappliedContent, sentenceStart = false): string {
-  const text = content.section === null
-    ? 'text above the first "## " section'
-    : DELTA_SECTION_TITLES.has(content.section.toLowerCase())
-      ? `text before the first requirement in "## ${content.section}"`
-      : `section "## ${content.section}"`;
-  return sentenceStart ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  const text =
+    content.section === null
+      ? 'text above the first "## " section'
+      : DELTA_SECTION_TITLES.has(content.section.toLowerCase())
+        ? `text before the first requirement in "## ${content.section}"`
+        : `section "## ${content.section}"`
+  return sentenceStart ? text.charAt(0).toUpperCase() + text.slice(1) : text
 }
 
 /**
@@ -382,15 +366,15 @@ export function describeUnappliedContent(content: UnappliedContent, sentenceStar
  */
 function maskHtmlComments(lines: string[], fenceMask: boolean[]): string[] {
   const comments = lines
-    .map((line, i) => (fenceMask[i] ? '' : line))
-    .join('\n')
-    .replace(/<!--[\s\S]*?(?:--!?>|$)/g, (m) => m.replace(/[^\n]/g, ' '))
-    .split('\n');
-  return lines.map((line, i) => (fenceMask[i] ? line : comments[i]));
+    .map((line, i) => (fenceMask[i] ? "" : line))
+    .join("\n")
+    .replace(/<!--[\s\S]*?(?:--!?>|$)/g, (m) => m.replace(/[^\n]/g, " "))
+    .split("\n")
+  return lines.map((line, i) => (fenceMask[i] ? line : comments[i]))
 }
 
 /** A line that opens like a YAML mapping entry: `owner: a`, `"owner": a`, `owner:`. */
-const FRONTMATTER_KEY_REGEX = /^(?:"[^"]+"|'[^']+'|[\p{L}\p{N}_.-]+)\s*:(?:\s|$)/u;
+const FRONTMATTER_KEY_REGEX = /^(?:"[^"]+"|'[^']+'|[\p{L}\p{N}_.-]+)\s*:(?:\s|$)/u
 
 /**
  * The line after a frontmatter block, or 0 when the file has none. The block is
@@ -400,58 +384,58 @@ const FRONTMATTER_KEY_REGEX = /^(?:"[^"]+"|'[^']+'|[\p{L}\p{N}_.-]+)\s*:(?:\s|$)
  * A block with text but no key is not frontmatter.
  */
 export function findFrontmatterEnd(lines: string[]): number {
-  if (lines[0].trimEnd() !== '---') return 0;
-  let sawKey = false;
-  let sawComment = false;
+  if (lines[0].trimEnd() !== "---") return 0
+  let sawKey = false
+  let sawComment = false
   for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^#{2,6}(?:\s|$)/.test(line) || REQUIREMENT_HEADER_REGEX.test(line)) return 0;
-    if (line.trimEnd() === '---') return sawKey || !sawComment ? i + 1 : 0;
-    if (sawKey || !line.trim()) continue;
-    if (line.trimStart().startsWith('#')) {
-      sawComment = true;
-      continue;
+    const line = lines[i]
+    if (/^#{2,6}(?:\s|$)/.test(line) || REQUIREMENT_HEADER_REGEX.test(line)) return 0
+    if (line.trimEnd() === "---") return sawKey || !sawComment ? i + 1 : 0
+    if (sawKey || !line.trim()) continue
+    if (line.trimStart().startsWith("#")) {
+      sawComment = true
+      continue
     }
-    if (!FRONTMATTER_KEY_REGEX.test(line)) return 0;
-    sawKey = true;
+    if (!FRONTMATTER_KEY_REGEX.test(line)) return 0
+    sawKey = true
   }
-  return 0;
+  return 0
 }
 
 function findUnappliedContent(lines: string[], fenceMask: boolean[]): UnappliedContent[] {
   // Comments only decide whether a line holds text: sections come from the
   // same split the merge reads, where a `## ` line inside a comment is still a
   // boundary.
-  const masked = maskHtmlComments(lines, fenceMask);
-  const sections = splitTopLevelSections(lines, fenceMask);
+  const masked = maskHtmlComments(lines, fenceMask)
+  const sections = splitTopLevelSections(lines, fenceMask)
   const firstText = (from: number, to: number, skip?: RegExp) => {
-    for (let i = from; i < to; i++) if (masked[i].trim() && !skip?.test(masked[i])) return i;
-    return -1;
-  };
-  const found: UnappliedContent[] = [];
-  const preamble = firstText(0, sections.length ? sections[0].body.bodyStartLine - 2 : lines.length, /^#\s/);
-  if (preamble !== -1) found.push({ section: null, line: preamble + 1 });
+    for (let i = from; i < to; i++) if (masked[i].trim() && !skip?.test(masked[i])) return i
+    return -1
+  }
+  const found: UnappliedContent[] = []
+  const preamble = firstText(0, sections.length ? sections[0].body.bodyStartLine - 2 : lines.length, /^#\s/)
+  if (preamble !== -1) found.push({ section: null, line: preamble + 1 })
   for (const { title, body } of sections) {
-    const folded = title.toLowerCase();
-    const start = body.bodyStartLine - 1;
-    if (folded === 'added requirements' || folded === 'modified requirements') {
-      const block = body.lines.findIndex((l, i) => !body.fenceMask[i] && REQUIREMENT_HEADER_REGEX.test(l));
-      const first = firstText(start, start + (block === -1 ? body.lines.length : block), /^###\s/);
-      if (first !== -1) found.push({ section: title, line: first + 1 });
+    const folded = title.toLowerCase()
+    const start = body.bodyStartLine - 1
+    if (folded === "added requirements" || folded === "modified requirements") {
+      const block = body.lines.findIndex((l, i) => !body.fenceMask[i] && REQUIREMENT_HEADER_REGEX.test(l))
+      const first = firstText(start, start + (block === -1 ? body.lines.length : block), /^###\s/)
+      if (first !== -1) found.push({ section: title, line: first + 1 })
     } else if (!DELTA_SECTION_TITLES.has(folded)) {
       // The Purpose carry-over reads past commented-out headers, so only a
       // `## Purpose` outside a comment is the one archive handles.
-      if (folded === 'purpose' && masked[start - 1].trim()) continue;
-      if (firstText(start, start + body.lines.length) !== -1) found.push({ section: title, line: start });
+      if (folded === "purpose" && masked[start - 1].trim()) continue
+      if (firstText(start, start + body.lines.length) !== -1) found.push({ section: title, line: start })
     }
   }
-  return found;
+  return found
 }
 
 /** One `## ` section of a delta file, in the order it was written. */
 interface DeltaSection {
-  title: string;
-  body: SectionBody;
+  title: string
+  body: SectionBody
 }
 
 /**
@@ -463,20 +447,20 @@ interface DeltaSection {
  * see it. A list keeps each occurrence, and the lookup below merges them.
  */
 function splitTopLevelSections(lines: string[], fenceMask: boolean[]): DeltaSection[] {
-  const sections: DeltaSection[] = [];
-  const indices: Array<{ title: string; index: number }> = [];
+  const sections: DeltaSection[] = []
+  const indices: Array<{ title: string; index: number }> = []
   for (let i = 0; i < lines.length; i++) {
-    if (fenceMask[i]) continue;
-    const m = lines[i].match(/^(##)\s+(.+)$/);
+    if (fenceMask[i]) continue
+    const m = lines[i].match(/^(##)\s+(.+)$/)
     if (m) {
       // `## ADDED Requirements ##` is the same section as `## ADDED Requirements`.
-      indices.push({ title: stripClosingSequence(m[2]), index: i });
+      indices.push({ title: stripClosingSequence(m[2]), index: i })
     }
   }
   for (let i = 0; i < indices.length; i++) {
-    const current = indices[i];
-    const next = indices[i + 1];
-    const end = next ? next.index : lines.length;
+    const current = indices[i]
+    const next = indices[i + 1]
+    const end = next ? next.index : lines.length
     sections.push({
       title: current.title,
       body: {
@@ -484,9 +468,9 @@ function splitTopLevelSections(lines: string[], fenceMask: boolean[]): DeltaSect
         fenceMask: fenceMask.slice(current.index + 1, end),
         bodyStartLine: current.index + 2,
       },
-    });
+    })
   }
-  return sections;
+  return sections
 }
 
 /**
@@ -500,64 +484,61 @@ function splitTopLevelSections(lines: string[], fenceMask: boolean[]): DeltaSect
  *
  * `title` is the first spelling the author used, which is what diagnostics quote.
  */
-function getSectionsCaseInsensitive(
-  sections: DeltaSection[],
-  desired: string
-): { title: string; bodies: SectionBody[]; found: boolean } {
-  const target = desired.toLowerCase();
-  const matches = sections.filter((section) => section.title.toLowerCase() === target);
+function getSectionsCaseInsensitive(sections: DeltaSection[], desired: string): { title: string; bodies: SectionBody[]; found: boolean } {
+  const target = desired.toLowerCase()
+  const matches = sections.filter((section) => section.title.toLowerCase() === target)
   if (matches.length === 0) {
-    return { title: desired, bodies: [], found: false };
+    return { title: desired, bodies: [], found: false }
   }
   return {
     title: matches[0].title,
     bodies: matches.map((section) => section.body),
     found: true,
-  };
+  }
 }
 
-function parseRequirementBlocksFromSection(
-  sectionBody: SectionBody,
-  skipped?: { section: string; bodyStartLine: number; sink: SkippedHeader[] }
-): RequirementBlock[] {
-  const { lines, fenceMask } = sectionBody;
-  if (lines.length === 0) return [];
-  const isRequirementHeader = (i: number): boolean => !fenceMask[i] && REQUIREMENT_HEADER_REGEX.test(lines[i]);
-  const isTopLevelHeader = (i: number): boolean => !fenceMask[i] && /^##\s+/.test(lines[i]);
+function parseRequirementBlocksFromSection(sectionBody: SectionBody, skipped?: { section: string; bodyStartLine: number; sink: SkippedHeader[] }): RequirementBlock[] {
+  const { lines, fenceMask } = sectionBody
+  if (lines.length === 0) return []
+  const isRequirementHeader = (i: number): boolean => !fenceMask[i] && REQUIREMENT_HEADER_REGEX.test(lines[i])
+  const isTopLevelHeader = (i: number): boolean => !fenceMask[i] && /^##\s+/.test(lines[i])
   const recordIfSkippedHeader = (index: number) => {
-    if (!skipped || fenceMask[index]) return;
-    const h3 = lines[index].match(/^###\s+(.+?)\s*$/);
+    if (!skipped || fenceMask[index]) return
+    const h3 = lines[index].match(/^###\s+(.+?)\s*$/)
     if (h3 && !REQUIREMENT_HEADER_REGEX.test(lines[index])) {
       skipped.sink.push({
         header: h3[1].trim(),
         section: skipped.section,
         line: skipped.bodyStartLine + index,
-      });
+      })
     }
-  };
-  const blocks: RequirementBlock[] = [];
-  let i = 0;
+  }
+  const blocks: RequirementBlock[] = []
+  let i = 0
   while (i < lines.length) {
     // Seek next requirement header
     while (i < lines.length && !isRequirementHeader(i)) {
-      recordIfSkippedHeader(i);
-      i++;
+      recordIfSkippedHeader(i)
+      i++
     }
-    if (i >= lines.length) break;
-    const headerLine = lines[i];
-    const m = headerLine.match(REQUIREMENT_HEADER_REGEX);
-    if (!m) { i++; continue; }
-    const name = normalizeRequirementName(m[1]);
-    const buf: string[] = [headerLine];
-    i++;
+    if (i >= lines.length) break
+    const headerLine = lines[i]
+    const m = headerLine.match(REQUIREMENT_HEADER_REGEX)
+    if (!m) {
+      i++
+      continue
+    }
+    const name = normalizeRequirementName(m[1])
+    const buf: string[] = [headerLine]
+    i++
     while (i < lines.length && !isRequirementHeader(i) && !isTopLevelHeader(i)) {
-      recordIfSkippedHeader(i);
-      buf.push(lines[i]);
-      i++;
+      recordIfSkippedHeader(i)
+      buf.push(lines[i])
+      i++
     }
-    blocks.push({ headerLine, name, raw: buf.join('\n').trimEnd() });
+    blocks.push({ headerLine, name, raw: buf.join("\n").trimEnd() })
   }
-  return blocks;
+  return blocks
 }
 
 /**
@@ -568,27 +549,27 @@ function parseRequirementBlocksFromSection(
  * see the pattern below for why that matters.
  */
 function parseRemovedNames(sectionBody: SectionBody): string[] {
-  const { lines, fenceMask } = sectionBody;
-  if (lines.length === 0) return [];
-  const names: string[] = [];
+  const { lines, fenceMask } = sectionBody
+  if (lines.length === 0) return []
+  const names: string[] = []
   for (let i = 0; i < lines.length; i++) {
-    if (fenceMask[i]) continue;
-    const line = lines[i];
-    const m = line.match(REQUIREMENT_HEADER_REGEX);
+    if (fenceMask[i]) continue
+    const line = lines[i]
+    const m = line.match(REQUIREMENT_HEADER_REGEX)
     if (m) {
-      names.push(normalizeRequirementName(m[1]));
-      continue;
+      names.push(normalizeRequirementName(m[1]))
+      continue
     }
     // Also support bullet list of headers. Every CommonMark bullet marker
     // counts: `*` and `+` open a list exactly as `-` does, so accepting only
     // `-` turned a removal written with either of them into a silent no-op -
     // archive reported success while the requirement stayed in the spec.
-    const bullet = line.match(/^\s*[-*+]\s*`?###\s*Requirement:\s*(.+?)`?\s*$/);
+    const bullet = line.match(/^\s*[-*+]\s*`?###\s*Requirement:\s*(.+?)`?\s*$/)
     if (bullet) {
-      names.push(normalizeRequirementName(bullet[1]));
+      names.push(normalizeRequirementName(bullet[1]))
     }
   }
-  return names;
+  return names
 }
 
 /**
@@ -612,40 +593,37 @@ function parseRemovedNames(sectionBody: SectionBody): string[] {
  * rename written with `*` or `+` used to match nothing at all, so the rename
  * silently never happened while archive still reported success.
  */
-function parseRenamedPairs(
-  sectionBody: SectionBody,
-  unpaired?: UnpairedRename[]
-): Array<{ from: string; to: string }> {
-  const { lines, fenceMask, bodyStartLine } = sectionBody;
-  if (lines.length === 0) return [];
-  const pairs: Array<{ from: string; to: string }> = [];
-  let pending: { name: string; line: number } | undefined;
-  const drop = (side: 'FROM' | 'TO', name: string, line: number) => {
-    unpaired?.push({ side, name, line });
-  };
+function parseRenamedPairs(sectionBody: SectionBody, unpaired?: UnpairedRename[]): Array<{ from: string; to: string }> {
+  const { lines, fenceMask, bodyStartLine } = sectionBody
+  if (lines.length === 0) return []
+  const pairs: Array<{ from: string; to: string }> = []
+  let pending: { name: string; line: number } | undefined
+  const drop = (side: "FROM" | "TO", name: string, line: number) => {
+    unpaired?.push({ side, name, line })
+  }
   for (let i = 0; i < lines.length; i++) {
-    if (fenceMask[i]) continue;
-    const line = lines[i];
+    if (fenceMask[i]) continue
+    const line = lines[i]
     // The bullet stays optional, and any CommonMark marker is accepted: a rename
     // written with `*` or `+` used to match nothing at all, so the rename never
     // happened while archive still reported success.
-    const fromMatch = line.match(/^\s*[-*+]?\s*FROM:\s*`?###\s*Requirement:\s*(.+?)`?\s*$/);
-    const toMatch = line.match(/^\s*[-*+]?\s*TO:\s*`?###\s*Requirement:\s*(.+?)`?\s*$/);
+    const fromMatch = line.match(/^\s*[-*+]?\s*FROM:\s*`?###\s*Requirement:\s*(.+?)`?\s*$/)
+    const toMatch = line.match(/^\s*[-*+]?\s*TO:\s*`?###\s*Requirement:\s*(.+?)`?\s*$/)
     if (fromMatch) {
-      if (pending) drop('FROM', pending.name, pending.line);
-      pending = { name: normalizeRequirementName(fromMatch[1]), line: bodyStartLine + i };
+      if (pending) drop("FROM", pending.name, pending.line)
+      pending = { name: normalizeRequirementName(fromMatch[1]), line: bodyStartLine + i }
     } else if (toMatch) {
-      const to = normalizeRequirementName(toMatch[1]);
+      const to = normalizeRequirementName(toMatch[1])
       if (!pending) {
-        drop('TO', to, bodyStartLine + i);
-        continue;
+        drop("TO", to, bodyStartLine + i)
+        continue
       }
-      pairs.push({ from: pending.name, to });
-      pending = undefined;
+      pairs.push({ from: pending.name, to })
+      pending = undefined
     }
   }
-  if (pending) drop('FROM', pending.name, pending.line);
-  return pairs;
+  if (pending) drop("FROM", pending.name, pending.line)
+  return pairs
 }
 
 /**
@@ -655,20 +633,20 @@ function parseRenamedPairs(
  * format is how the two drifted apart before.
  */
 export interface ScenarioBlock {
-  name: string;
-  raw: string;
+  name: string
+  raw: string
 }
 
 /** Both directions of the scenario-name comparison, plus the two totals. */
 export interface ScenarioNameDiff {
   /** Names the current block has that the incoming block does not cover. */
-  missing: string[];
+  missing: string[]
   /** Names the incoming block introduces that the current block does not have. */
-  added: string[];
+  added: string[]
   /** Level-4 headers in the current block. */
-  currentCount: number;
+  currentCount: number
   /** Level-4 headers in the incoming block. */
-  incomingCount: number;
+  incomingCount: number
 }
 
 /**
@@ -684,36 +662,33 @@ export interface ScenarioNameDiff {
  * not recoverable from structure, so this decides nothing and only says what
  * the two blocks contain.
  */
-export function diffScenarioNames(
-  current: RequirementBlock,
-  incoming: RequirementBlock
-): ScenarioNameDiff {
-  const currentNames = parseScenarioBlocks(current.raw).map((scenario) => scenario.name);
-  const incomingNames = parseScenarioBlocks(incoming.raw).map((scenario) => scenario.name);
+export function diffScenarioNames(current: RequirementBlock, incoming: RequirementBlock): ScenarioNameDiff {
+  const currentNames = parseScenarioBlocks(current.raw).map((scenario) => scenario.name)
+  const incomingNames = parseScenarioBlocks(incoming.raw).map((scenario) => scenario.name)
 
   // Multiplicity-aware: a name present N times on one side and M times on the
   // other leaves max(0, N - M) instances unmatched. Set membership would treat
   // N>M as fully covered and let archive silently drop duplicates (residual
   // #1246 / duplicate-scenario-name blind spot).
   const unmatched = (names: readonly string[], against: readonly string[]): string[] => {
-    const remaining = new Map<string, number>();
-    for (const name of against) remaining.set(name, (remaining.get(name) ?? 0) + 1);
+    const remaining = new Map<string, number>()
+    for (const name of against) remaining.set(name, (remaining.get(name) ?? 0) + 1)
 
-    const out: string[] = [];
+    const out: string[] = []
     for (const name of names) {
-      const left = remaining.get(name) ?? 0;
-      if (left > 0) remaining.set(name, left - 1);
-      else out.push(name);
+      const left = remaining.get(name) ?? 0
+      if (left > 0) remaining.set(name, left - 1)
+      else out.push(name)
     }
-    return out;
-  };
+    return out
+  }
 
   return {
     missing: unmatched(currentNames, incomingNames),
     added: unmatched(incomingNames, currentNames),
     currentCount: currentNames.length,
     incomingCount: incomingNames.length,
-  };
+  }
 }
 
 /**
@@ -727,29 +702,29 @@ export function diffScenarioNames(
  * scenario.
  */
 export function findMissingCurrentScenarios(current: RequirementBlock, incoming: RequirementBlock): string[] {
-  return diffScenarioNames(current, incoming).missing;
+  return diffScenarioNames(current, incoming).missing
 }
 
 /** At most this many added names are listed before the rest are counted. */
-const MAX_LISTED_ADDED_SCENARIOS = 3;
+const MAX_LISTED_ADDED_SCENARIOS = 3
 
 /**
  * The one sentence archive and validate both append when the guard fires, so
  * the counts a reader sees cannot differ between the two commands.
  */
 export function describeScenarioBalance(diff: ScenarioNameDiff): string {
-  const count = (value: number) => `${value} ${value === 1 ? 'scenario' : 'scenarios'}`;
-  const scale = `The modified block has ${count(diff.incomingCount)}; the current spec has ${count(diff.currentCount)}.`;
+  const count = (value: number) => `${value} ${value === 1 ? "scenario" : "scenarios"}`
+  const scale = `The modified block has ${count(diff.incomingCount)}; the current spec has ${count(diff.currentCount)}.`
   if (diff.added.length === 0) {
-    return `${scale} It adds none.`;
+    return `${scale} It adds none.`
   }
   const listed = diff.added
     .slice(0, MAX_LISTED_ADDED_SCENARIOS)
     .map((name) => `"${name}"`)
-    .join(', ');
-  const rest = diff.added.length - MAX_LISTED_ADDED_SCENARIOS;
-  const names = rest > 0 ? `${listed} and ${rest} more` : listed;
-  return `${scale} It adds ${count(diff.added.length)} not in the current spec: ${names}.`;
+    .join(", ")
+  const rest = diff.added.length - MAX_LISTED_ADDED_SCENARIOS
+  const names = rest > 0 ? `${listed} and ${rest} more` : listed
+  return `${scale} It adds ${count(diff.added.length)} not in the current spec: ${names}.`
 }
 
 /**
@@ -757,7 +732,7 @@ export function describeScenarioBalance(diff: ScenarioNameDiff): string {
  * path's SCENARIO_HEADER so the two counters cannot drift apart.
  */
 function scenarioHeaderAt(lines: string[], mask: boolean[], index: number): boolean {
-  return !mask[index] && SCENARIO_HEADER.test(lines[index]);
+  return !mask[index] && SCENARIO_HEADER.test(lines[index])
 }
 
 /**
@@ -770,7 +745,7 @@ function scenarioHeaderAt(lines: string[], mask: boolean[], index: number): bool
  * ATX-closed, one not) are not mistaken for a dropped scenario.
  */
 function scenarioNameAt(line: string): string {
-  return scenarioNameFromHeaderText(line.replace(SCENARIO_HEADER, ''));
+  return scenarioNameFromHeaderText(line.replace(SCENARIO_HEADER, ""))
 }
 
 /**
@@ -779,16 +754,18 @@ function scenarioNameAt(line: string): string {
  * exactly as the MODIFIED loss check does.
  */
 export function scenarioNameFromHeaderText(headerText: string): string {
-  return headerText
-    // Optional ATX closing sequence. CommonMark only treats a trailing `#` run
-    // as a close when it is preceded by a space or tab — not any Unicode space —
-    // so this uses `[ \t]`, not `\s`. A looser `\s` could strip a `#` run after
-    // an exotic space (e.g. NBSP) that CommonMark keeps, folding two distinct
-    // scenario names into one and masking a real loss. `[ \t]` keeps the fold
-    // faithful to how the header actually renders.
-    .replace(/[ \t]+#+[ \t]*$/, '')
-    .replace(/^Scenario:\s*/i, '')
-    .trim();
+  return (
+    headerText
+      // Optional ATX closing sequence. CommonMark only treats a trailing `#` run
+      // as a close when it is preceded by a space or tab — not any Unicode space —
+      // so this uses `[ \t]`, not `\s`. A looser `\s` could strip a `#` run after
+      // an exotic space (e.g. NBSP) that CommonMark keeps, folding two distinct
+      // scenario names into one and masking a real loss. `[ \t]` keeps the fold
+      // faithful to how the header actually renders.
+      .replace(/[ \t]+#+[ \t]*$/, "")
+      .replace(/^Scenario:\s*/i, "")
+      .trim()
+  )
 }
 
 /**
@@ -799,7 +776,7 @@ export function scenarioNameFromHeaderText(headerText: string): string {
  * purpose, and a missing WHEN/THEN there is noise, not a finding.
  */
 export function isScenarioLabeledHeader(headerLine: string): boolean {
-  return /^Scenario:\s*/i.test(headerLine.replace(SCENARIO_HEADER, ''));
+  return /^Scenario:\s*/i.test(headerLine.replace(SCENARIO_HEADER, ""))
 }
 
 /**
@@ -814,29 +791,29 @@ export function isScenarioLabeledHeader(headerLine: string): boolean {
  * is masked out, matching countScenarios.
  */
 export function parseScenarioBlocks(requirementRaw: string): ScenarioBlock[] {
-  const lines = requirementRaw.replace(/\r\n?/g, '\n').split('\n');
-  const mask = buildCodeFenceMask(lines);
-  const scenarios: ScenarioBlock[] = [];
-  let index = 0;
+  const lines = requirementRaw.replace(/\r\n?/g, "\n").split("\n")
+  const mask = buildCodeFenceMask(lines)
+  const scenarios: ScenarioBlock[] = []
+  let index = 0
 
   while (index < lines.length) {
     if (!scenarioHeaderAt(lines, mask, index)) {
-      index++;
-      continue;
+      index++
+      continue
     }
 
-    const start = index;
-    const name = scenarioNameAt(lines[index]);
-    index++;
+    const start = index
+    const name = scenarioNameAt(lines[index])
+    index++
     while (index < lines.length && !scenarioHeaderAt(lines, mask, index)) {
-      index++;
+      index++
     }
 
     scenarios.push({
       name,
-      raw: lines.slice(start, index).join('\n').trimEnd(),
-    });
+      raw: lines.slice(start, index).join("\n").trimEnd(),
+    })
   }
 
-  return scenarios;
+  return scenarios
 }

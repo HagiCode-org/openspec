@@ -5,12 +5,12 @@
  * for their configuration directories.
  */
 
-import path from 'path';
-import { AI_TOOLS, type AIToolOption } from './config.js';
-import { readSkillToolList } from './shared-skill-target.js';
-import { SKILL_NAMES, isListedToolPresent } from './shared/tool-detection.js';
-import { SHARED_SKILLS_ROOT, resolveToolSkillsDir, toolSupportsSkills, usesSharedSkills } from './shared/skill-paths.js';
-import { DISK_VIEW, type FileView } from './file-view.js';
+import path from "path"
+import { AI_TOOLS, type AIToolOption } from "./config.js"
+import { readSkillToolList } from "./shared-skill-target.js"
+import { SKILL_NAMES, isListedToolPresent } from "./shared/tool-detection.js"
+import { SHARED_SKILLS_ROOT, resolveToolSkillsDir, toolSupportsSkills, usesSharedSkills } from "./shared/skill-paths.js"
+import { DISK_VIEW, type FileView } from "./file-view.js"
 
 /**
  * Scans the project path for AI tool configuration directories and returns
@@ -26,37 +26,36 @@ import { DISK_VIEW, type FileView } from './file-view.js';
  * of their own exists (`.amp`, `.codex/skills`, `.agents/workflows`).
  */
 export function getAvailableTools(projectPath: string, view: FileView = DISK_VIEW): AIToolOption[] {
-  const isSharedPath = (p: string) => p === SHARED_SKILLS_ROOT || p.startsWith(`${SHARED_SKILLS_ROOT}/skills`);
-  const listed = readSkillToolList(projectPath, view);
+  const isSharedPath = (p: string) => p === SHARED_SKILLS_ROOT || p.startsWith(`${SHARED_SKILLS_ROOT}/skills`)
+  const listed = readSkillToolList(projectPath, view)
   return AI_TOOLS.filter((tool) => {
-    if (!toolSupportsSkills(tool)) return false;
+    if (!toolSupportsSkills(tool)) return false
 
     if (tool.globalSkillsDir) {
-      const skillsDir = resolveToolSkillsDir(projectPath, tool);
-      return SKILL_NAMES.some((skillName) =>
-        view.exists(path.join(skillsDir, skillName, 'SKILL.md'))
-      );
+      const skillsDir = resolveToolSkillsDir(projectPath, tool)
+      return SKILL_NAMES.some((skillName) => view.exists(path.join(skillsDir, skillName, "SKILL.md")))
     }
 
-    if (!tool.skillsDir) return false;
+    if (!tool.skillsDir) return false
 
-    const hasOwnPath = tool.detectionPaths && tool.detectionPaths.length > 0
-      // Presence, not type — detection paths can be files or directories
-      ? tool.detectionPaths
-        .filter((p) => tool.skillsDir !== SHARED_SKILLS_ROOT || !isSharedPath(p))
-        .some((p) => {
-          if (!view.exists(path.join(projectPath, p))) return false;
-          // When the project lists its tools and leaves this one out, a
-          // skills folder of its own counts only with an OpenSpec skill in
-          // it: the user's own skills there say nothing about OpenSpec.
-          if (p.endsWith('/skills') && listed.length > 0 && !listed.includes(tool.value)) {
-            return SKILL_NAMES.some((skillName) => view.exists(path.join(projectPath, p, skillName, 'SKILL.md')));
-          }
-          return true;
-        })
-      : tool.skillsDir !== SHARED_SKILLS_ROOT && view.isDirectory(path.join(projectPath, tool.skillsDir));
+    const hasOwnPath =
+      tool.detectionPaths && tool.detectionPaths.length > 0
+        ? // Presence, not type — detection paths can be files or directories
+          tool.detectionPaths
+            .filter((p) => tool.skillsDir !== SHARED_SKILLS_ROOT || !isSharedPath(p))
+            .some((p) => {
+              if (!view.exists(path.join(projectPath, p))) return false
+              // When the project lists its tools and leaves this one out, a
+              // skills folder of its own counts only with an OpenSpec skill in
+              // it: the user's own skills there say nothing about OpenSpec.
+              if (p.endsWith("/skills") && listed.length > 0 && !listed.includes(tool.value)) {
+                return SKILL_NAMES.some((skillName) => view.exists(path.join(projectPath, p, skillName, "SKILL.md")))
+              }
+              return true
+            })
+        : tool.skillsDir !== SHARED_SKILLS_ROOT && view.isDirectory(path.join(projectPath, tool.skillsDir))
     // A tool listed as set up is present even with no folder of its own
     // (a skills-only Cursor reads `.agents/skills` and has no `.cursor`).
-    return hasOwnPath || (usesSharedSkills(tool) && listed.includes(tool.value) && isListedToolPresent(projectPath, tool.value, view));
-  });
+    return hasOwnPath || (usesSharedSkills(tool) && listed.includes(tool.value) && isListedToolPresent(projectPath, tool.value, view))
+  })
 }

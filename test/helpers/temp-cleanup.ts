@@ -1,8 +1,8 @@
-import * as fs from 'node:fs';
+import * as fs from "node:fs"
 
 export function cleanupTempPath(target: string | undefined): void {
   if (!target) {
-    return;
+    return
   }
 
   fs.rmSync(target, {
@@ -10,5 +10,5 @@ export function cleanupTempPath(target: string | undefined): void {
     force: true,
     maxRetries: 5,
     retryDelay: 100,
-  });
+  })
 }

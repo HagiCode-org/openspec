@@ -1,11 +1,11 @@
-import { getActiveChangeIds, getSpecIds } from '../../utils/item-discovery.js';
+import { getActiveChangeIds, getSpecIds } from "../../utils/item-discovery.js"
 
 /**
  * Cache entry for completion data
  */
 interface CacheEntry<T> {
-  data: T;
-  timestamp: number;
+  data: T
+  timestamp: number
 }
 
 /**
@@ -14,10 +14,10 @@ interface CacheEntry<T> {
  * tab completion.
  */
 export class CompletionProvider {
-  private readonly cacheTTL: number;
-  private changeCache: CacheEntry<string[]> | null = null;
-  private specCache: CacheEntry<string[]> | null = null;
-  private schemaCache: CacheEntry<string[]> | null = null;
+  private readonly cacheTTL: number
+  private changeCache: CacheEntry<string[]> | null = null
+  private specCache: CacheEntry<string[]> | null = null
+  private schemaCache: CacheEntry<string[]> | null = null
 
   /**
    * Creates a new completion provider
@@ -27,9 +27,9 @@ export class CompletionProvider {
    */
   constructor(
     private readonly cacheTTLMs: number = 2000,
-    private readonly projectRoot: string = process.cwd()
+    private readonly projectRoot: string = process.cwd(),
   ) {
-    this.cacheTTL = cacheTTLMs;
+    this.cacheTTL = cacheTTLMs
   }
 
   /**
@@ -38,23 +38,23 @@ export class CompletionProvider {
    * @returns Array of change IDs
    */
   async getChangeIds(): Promise<string[]> {
-    const now = Date.now();
+    const now = Date.now()
 
     // Check if cache is valid
     if (this.changeCache && now - this.changeCache.timestamp < this.cacheTTL) {
-      return this.changeCache.data;
+      return this.changeCache.data
     }
 
     // Fetch fresh data
-    const changeIds = await getActiveChangeIds(this.projectRoot);
+    const changeIds = await getActiveChangeIds(this.projectRoot)
 
     // Update cache
     this.changeCache = {
       data: changeIds,
       timestamp: now,
-    };
+    }
 
-    return changeIds;
+    return changeIds
   }
 
   /**
@@ -63,23 +63,23 @@ export class CompletionProvider {
    * @returns Array of spec IDs
    */
   async getSpecIds(): Promise<string[]> {
-    const now = Date.now();
+    const now = Date.now()
 
     // Check if cache is valid
     if (this.specCache && now - this.specCache.timestamp < this.cacheTTL) {
-      return this.specCache.data;
+      return this.specCache.data
     }
 
     // Fetch fresh data
-    const specIds = await getSpecIds(this.projectRoot);
+    const specIds = await getSpecIds(this.projectRoot)
 
     // Update cache
     this.specCache = {
       data: specIds,
       timestamp: now,
-    };
+    }
 
-    return specIds;
+    return specIds
   }
 
   /**
@@ -88,26 +88,26 @@ export class CompletionProvider {
    * @returns Array of schema names
    */
   async getSchemaNames(): Promise<string[]> {
-    const now = Date.now();
+    const now = Date.now()
 
     // Check if cache is valid
     if (this.schemaCache && now - this.schemaCache.timestamp < this.cacheTTL) {
-      return this.schemaCache.data;
+      return this.schemaCache.data
     }
 
     // Fetch fresh data. The resolver (and the yaml and zod it parses schemas
     // with) loads only here: completing changes or specs never needs it, and
     // the artifact-graph barrel would also pull in tinyglobby.
-    const { listSchemas } = await import('../artifact-graph/resolver.js');
-    const schemaNames = listSchemas(this.projectRoot);
+    const { listSchemas } = await import("../artifact-graph/resolver.js")
+    const schemaNames = listSchemas(this.projectRoot)
 
     // Update cache
     this.schemaCache = {
       data: schemaNames,
       timestamp: now,
-    };
+    }
 
-    return schemaNames;
+    return schemaNames
   }
 
   /**
@@ -116,21 +116,18 @@ export class CompletionProvider {
    * @returns Object with changeIds and specIds arrays
    */
   async getAllIds(): Promise<{ changeIds: string[]; specIds: string[] }> {
-    const [changeIds, specIds] = await Promise.all([
-      this.getChangeIds(),
-      this.getSpecIds(),
-    ]);
+    const [changeIds, specIds] = await Promise.all([this.getChangeIds(), this.getSpecIds()])
 
-    return { changeIds, specIds };
+    return { changeIds, specIds }
   }
 
   /**
    * Clear all cached data
    */
   clearCache(): void {
-    this.changeCache = null;
-    this.specCache = null;
-    this.schemaCache = null;
+    this.changeCache = null
+    this.specCache = null
+    this.schemaCache = null
   }
 
   /**
@@ -139,11 +136,11 @@ export class CompletionProvider {
    * @returns Cache status information
    */
   getCacheStats(): {
-    changeCache: { valid: boolean; age?: number };
-    specCache: { valid: boolean; age?: number };
-    schemaCache: { valid: boolean; age?: number };
+    changeCache: { valid: boolean; age?: number }
+    specCache: { valid: boolean; age?: number }
+    schemaCache: { valid: boolean; age?: number }
   } {
-    const now = Date.now();
+    const now = Date.now()
 
     return {
       changeCache: {
@@ -158,6 +155,6 @@ export class CompletionProvider {
         valid: this.schemaCache !== null && now - this.schemaCache.timestamp < this.cacheTTL,
         age: this.schemaCache ? now - this.schemaCache.timestamp : undefined,
       },
-    };
+    }
   }
 }

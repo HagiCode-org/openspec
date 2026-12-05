@@ -10,5 +10,5 @@ export default function Home() {
         Redirecting to <a href="/docs">documentation</a>…
       </p>
     </>
-  );
+  )
 }

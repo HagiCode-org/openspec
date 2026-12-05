@@ -1,19 +1,19 @@
-export type ValidationLevel = 'ERROR' | 'WARNING' | 'INFO';
+export type ValidationLevel = "ERROR" | "WARNING" | "INFO"
 
 export interface ValidationIssue {
-  level: ValidationLevel;
-  path: string;
-  message: string;
-  line?: number;
-  column?: number;
+  level: ValidationLevel
+  path: string
+  message: string
+  line?: number
+  column?: number
 }
 
 export interface ValidationReport {
-  valid: boolean;
-  issues: ValidationIssue[];
+  valid: boolean
+  issues: ValidationIssue[]
   summary: {
-    errors: number;
-    warnings: number;
-    info: number;
-  };
+    errors: number
+    warnings: number
+    info: number
+  }
 }

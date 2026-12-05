@@ -4,9 +4,9 @@
  * Formats commands for Auggie following its frontmatter specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * Auggie adapter for command generation.
@@ -14,10 +14,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Frontmatter: description, argument-hint
  */
 export const auggieAdapter: ToolCommandAdapter = {
-  toolId: 'auggie',
+  toolId: "auggie",
 
   getFilePath(commandId: string): string {
-    return path.join('.augment', 'commands', `opsx-${commandId}.md`);
+    return path.join(".augment", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -27,6 +27,6 @@ argument-hint: command arguments
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

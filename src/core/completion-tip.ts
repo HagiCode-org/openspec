@@ -17,14 +17,13 @@
  * - the caller passes `silent` — JSON runs, `openspec completion ...`, and
  *   non-TTY runs, which are deferred rather than consumed (see `silent`)
  */
-import * as fs from 'node:fs';
-import { getGlobalConfigPath } from './global-config.js';
-import { writeFileAtomically } from './file-state.js';
-import { isCiEnvironment } from '../utils/ci.js';
-import { detectShell } from '../utils/shell-detection.js';
+import * as fs from "node:fs"
+import { getGlobalConfigPath } from "./global-config.js"
+import { writeFileAtomically } from "./file-state.js"
+import { isCiEnvironment } from "../utils/ci.js"
+import { detectShell } from "../utils/shell-detection.js"
 
-export const COMPLETION_TIP_MESSAGE =
-  "Tip: Run 'openspec completion install' for shell completions";
+export const COMPLETION_TIP_MESSAGE = "Tip: Run 'openspec completion install' for shell completions"
 
 export interface CompletionTipOptions {
   /**
@@ -32,13 +31,13 @@ export interface CompletionTipOptions {
    * user's first later run that can safely carry it. Used for runs nobody would
    * read the tip from: JSON output, and stderr that is not a terminal.
    */
-  silent?: boolean;
+  silent?: boolean
 }
 
 function isSuppressedByEnv(): boolean {
   // isCiEnvironment, not a CI==='true' string check: providers set CI to "True",
   // "yes", "on", and the tip should be as quiet in those builds as telemetry is.
-  return isCiEnvironment() || process.env.OPENSPEC_NO_COMPLETIONS === '1';
+  return isCiEnvironment() || process.env.OPENSPEC_NO_COMPLETIONS === "1"
 }
 
 /**
@@ -60,20 +59,18 @@ function isSuppressedByEnv(): boolean {
  * cannot be written never records the flag, and then every interactive run pays
  * it. On any unexpected error we show the tip rather than swallow it.
  */
-async function decideTip(): Promise<'show' | 'retire'> {
+async function decideTip(): Promise<"show" | "retire"> {
   try {
-    const { shell } = detectShell();
+    const { shell } = detectShell()
     if (!shell) {
-      return 'retire';
+      return "retire"
     }
     // Loaded only here: every shell's generator and installer, needed only on
     // the rare run that still owes the tip.
-    const { CompletionFactory } = await import('./completions/factory.js');
-    return (await CompletionFactory.createInstaller(shell).isInstalled())
-      ? 'retire'
-      : 'show';
+    const { CompletionFactory } = await import("./completions/factory.js")
+    return (await CompletionFactory.createInstaller(shell).isInstalled()) ? "retire" : "show"
   } catch {
-    return 'show';
+    return "show"
   }
 }
 
@@ -90,16 +87,16 @@ async function decideTip(): Promise<'show' | 'retire'> {
  * cannot understand is left strictly alone rather than overwritten.
  */
 export function readRawConfig(): Record<string, unknown> | null {
-  const configPath = getGlobalConfigPath();
+  const configPath = getGlobalConfigPath()
   if (!fs.existsSync(configPath)) {
-    return {};
+    return {}
   }
 
-  const parsed: unknown = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return null;
+  const parsed: unknown = JSON.parse(fs.readFileSync(configPath, "utf-8"))
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return null
   }
-  return parsed as Record<string, unknown>;
+  return parsed as Record<string, unknown>
 }
 
 /**
@@ -112,46 +109,41 @@ export function readRawConfig(): Record<string, unknown> | null {
  * half-written config.
  */
 export async function markConfigFlag(key: string, value: unknown = true): Promise<void> {
-  const configPath = getGlobalConfigPath();
-  const current = readRawConfig() ?? {};
+  const configPath = getGlobalConfigPath()
+  const current = readRawConfig() ?? {}
 
   // The shared atomic writer: randomized temp name, owner-only mode, temp file
   // removed on failure. A predictable `<config>.<pid>.tmp` at the default mode
   // is both guessable and world-readable once renamed over the config.
-  await writeFileAtomically(
-    configPath,
-    JSON.stringify({ ...current, [key]: value }, null, 2) + '\n'
-  );
+  await writeFileAtomically(configPath, JSON.stringify({ ...current, [key]: value }, null, 2) + "\n")
 }
 
 /**
  * Print the completion tip once, the first time the CLI runs.
  * Never throws — a hint must not break a command.
  */
-export async function maybeShowCompletionTip(
-  options: CompletionTipOptions = {}
-): Promise<void> {
+export async function maybeShowCompletionTip(options: CompletionTipOptions = {}): Promise<void> {
   if (isSuppressedByEnv()) {
-    return;
+    return
   }
 
   try {
-    const raw = readRawConfig();
+    const raw = readRawConfig()
     if (raw === null || raw.completionTipSeen === true) {
-      return;
+      return
     }
 
     if (options.silent) {
-      return;
+      return
     }
 
-    const decision = await decideTip();
+    const decision = await decideTip()
 
     // Record before printing: if the flag cannot be persisted, staying quiet
     // beats reprinting the tip on every future run.
-    await markConfigFlag('completionTipSeen');
-    if (decision === 'show') {
-      console.error(`\n${COMPLETION_TIP_MESSAGE}`);
+    await markConfigFlag("completionTipSeen")
+    if (decision === "show") {
+      console.error(`\n${COMPLETION_TIP_MESSAGE}`)
     }
   } catch {
     // Silent failure - a hint should never break the CLI.

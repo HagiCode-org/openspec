@@ -11,17 +11,17 @@
  */
 export interface CommandContent {
   /** Command identifier (e.g., 'explore', 'apply', 'new') */
-  id: string;
+  id: string
   /** Human-readable name (e.g., 'OpenSpec Explore') */
-  name: string;
+  name: string
   /** Brief description of command purpose */
-  description: string;
+  description: string
   /** Grouping category (e.g., 'Workflow') */
-  category: string;
+  category: string
   /** Array of tag strings */
-  tags: string[];
+  tags: string[]
   /** The command instruction content (body text) */
-  body: string;
+  body: string
 }
 
 /**
@@ -31,27 +31,27 @@ export interface CommandContent {
  */
 export interface ToolCommandAdapter {
   /** Tool identifier matching AIToolOption.value (e.g., 'claude', 'cursor') */
-  toolId: string;
+  toolId: string
   /**
    * Returns the file path for a command.
    * @param commandId - The command identifier (e.g., 'explore')
    * @returns Path from project root (e.g., '.claude/commands/opsx/explore.md').
    *          May be absolute for tools with global-scoped command files.
    */
-  getFilePath(commandId: string): string;
+  getFilePath(commandId: string): string
   /**
    * What the user types before the command name, when it is not the default
    * `/`. Amazon Q loads these files into its prompt library, which is invoked
    * with `@` (`@opsx-propose`), so its adapter sets '@'. The name itself is
    * still derived from getFilePath — see invocation.ts.
    */
-  invocationPrefix?: string;
+  invocationPrefix?: string
   /**
    * Formats the complete file content including frontmatter.
    * @param content - The tool-agnostic command content
    * @returns Complete file content ready to write
    */
-  formatFile(content: CommandContent): string;
+  formatFile(content: CommandContent): string
 }
 
 /**
@@ -59,7 +59,7 @@ export interface ToolCommandAdapter {
  */
 export interface GeneratedCommand {
   /** File path from project root, or absolute for global-scoped command files */
-  path: string;
+  path: string
   /** Complete file content (frontmatter + body) */
-  fileContent: string;
+  fileContent: string
 }

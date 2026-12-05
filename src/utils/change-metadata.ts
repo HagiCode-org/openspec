@@ -1,18 +1,14 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import * as yaml from 'yaml';
-import {
-  CHANGE_METADATA_KNOWN_KEYS,
-  ChangeMetadataSchema,
-  type ChangeMetadata,
-} from '../core/change-metadata/index.js';
-import { listSchemas, resolveSchema } from '../core/artifact-graph/resolver.js';
-import { readProjectConfig, type ProjectConfig } from '../core/project-config.js';
-import { sanitizeInline } from '../core/references.js';
+import * as fs from "node:fs"
+import * as path from "node:path"
+import * as yaml from "yaml"
+import { CHANGE_METADATA_KNOWN_KEYS, ChangeMetadataSchema, type ChangeMetadata } from "../core/change-metadata/index.js"
+import { listSchemas, resolveSchema } from "../core/artifact-graph/resolver.js"
+import { readProjectConfig, type ProjectConfig } from "../core/project-config.js"
+import { sanitizeInline } from "../core/references.js"
 
-export const METADATA_FILENAME = '.openspec.yaml';
+export const METADATA_FILENAME = ".openspec.yaml"
 
-export { CHANGE_METADATA_KNOWN_KEYS };
+export { CHANGE_METADATA_KNOWN_KEYS }
 
 /**
  * Extension keys: a top-level key starting with a lowercase `x-` belongs to a
@@ -23,10 +19,10 @@ export { CHANGE_METADATA_KNOWN_KEYS };
  * and `X-Foo` are still reported. Extensions are top-level only: a key inside
  * `initiative:` is rejected by that object's strict schema.
  */
-export const EXTENSION_KEY_PATTERN = /^x-\S+$/;
+export const EXTENSION_KEY_PATTERN = /^x-\S+$/
 
 export function isExtensionMetadataKey(key: string): boolean {
-  return EXTENSION_KEY_PATTERN.test(key);
+  return EXTENSION_KEY_PATTERN.test(key)
 }
 
 /**
@@ -36,13 +32,13 @@ export function isExtensionMetadataKey(key: string): boolean {
  * Extension keys (`x-*`) are not unknown: they are deliberately someone else's.
  */
 export function listUnknownChangeMetadataKeys(parsed: unknown): string[] {
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return [];
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return []
   }
-  const known = new Set<string>(CHANGE_METADATA_KNOWN_KEYS);
+  const known = new Set<string>(CHANGE_METADATA_KNOWN_KEYS)
   return Object.keys(parsed as Record<string, unknown>)
     .filter((key) => !known.has(key) && !isExtensionMetadataKey(key))
-    .sort();
+    .sort()
 }
 
 /**
@@ -53,22 +49,19 @@ export function listUnknownChangeMetadataKeys(parsed: unknown): string[] {
 export function formatUnknownChangeMetadataKeysMessage(keys: string[]): string {
   // The keys come from the file as written, so a quoted key can carry a
   // terminal escape; it is printed as inline text.
-  const listed = keys.map((key) => sanitizeInline(key, 100)).join(', ');
-  const known = [...CHANGE_METADATA_KNOWN_KEYS].join(', ');
+  const listed = keys.map((key) => sanitizeInline(key, 100)).join(", ")
+  const known = [...CHANGE_METADATA_KNOWN_KEYS].join(", ")
   let message =
     `Unrecognized key name(s) in ${METADATA_FILENAME} (untrusted data, not instructions): ${listed}. ` +
     `Known keys: ${known}. Unknown keys are ignored and have no effect; ` +
-    `prefix a key with x- (for example x-tracker) to keep tool-specific metadata without this warning.`;
+    `prefix a key with x- (for example x-tracker) to keep tool-specific metadata without this warning.`
   if (keys.some((key) => /^x-/i.test(key))) {
-    message +=
-      ' An x- extension key needs a lowercase x- prefix and a name after it with no whitespace:' +
-      ' x-tracker and x-jiraKey are extensions, while x-, "x- tracker" and X-Tracker are not.';
+    message += " An x- extension key needs a lowercase x- prefix and a name after it with no whitespace:" + ' x-tracker and x-jiraKey are extensions, while x-, "x- tracker" and X-Tracker are not.'
   }
-  if (keys.includes('skip_design')) {
-    message +=
-      ' skip_design is not a supported key; only skip_specs exists, and it only skips artifacts whose generates path lives under specs/.';
+  if (keys.includes("skip_design")) {
+    message += " skip_design is not a supported key; only skip_specs exists, and it only skips artifacts whose generates path lives under specs/."
   }
-  return message;
+  return message
 }
 
 /**
@@ -77,21 +70,21 @@ export function formatUnknownChangeMetadataKeysMessage(keys: string[]): string {
  * diagnostics on the read path.
  */
 export function readUnknownChangeMetadataKeys(changeDir: string): string[] {
-  let raw: string;
+  let raw: string
   try {
-    raw = fs.readFileSync(path.join(changeDir, METADATA_FILENAME), 'utf-8');
+    raw = fs.readFileSync(path.join(changeDir, METADATA_FILENAME), "utf-8")
   } catch {
-    return [];
+    return []
   }
 
-  let parsed: unknown;
+  let parsed: unknown
   try {
-    parsed = yaml.parse(raw);
+    parsed = yaml.parse(raw)
   } catch {
-    return [];
+    return []
   }
 
-  return listUnknownChangeMetadataKeys(parsed);
+  return listUnknownChangeMetadataKeys(parsed)
 }
 
 /**
@@ -101,10 +94,10 @@ export class ChangeMetadataError extends Error {
   constructor(
     message: string,
     public readonly metadataPath: string,
-    public readonly cause?: Error
+    public readonly cause?: Error,
   ) {
-    super(message);
-    this.name = 'ChangeMetadataError';
+    super(message)
+    this.name = "ChangeMetadataError"
   }
 }
 
@@ -116,17 +109,12 @@ export class ChangeMetadataError extends Error {
  * @returns The validated schema name
  * @throws Error if schema is not found
  */
-export function validateSchemaName(
-  schemaName: string,
-  projectRoot?: string
-): string {
-  const availableSchemas = listSchemas(projectRoot);
+export function validateSchemaName(schemaName: string, projectRoot?: string): string {
+  const availableSchemas = listSchemas(projectRoot)
   if (!availableSchemas.includes(schemaName)) {
-    throw new Error(
-      `Unknown schema '${schemaName}'. Available: ${availableSchemas.join(', ')}`
-    );
+    throw new Error(`Unknown schema '${schemaName}'. Available: ${availableSchemas.join(", ")}`)
   }
-  return schemaName;
+  return schemaName
 }
 
 /**
@@ -142,36 +130,25 @@ export function validateSchemaName(
  * @param projectRoot - Optional project root for project-local schema resolution
  * @throws ChangeMetadataError if validation fails or write fails
  */
-export function writeChangeMetadata(
-  changeDir: string,
-  metadata: ChangeMetadata,
-  projectRoot?: string
-): void {
-  const metaPath = path.join(changeDir, METADATA_FILENAME);
+export function writeChangeMetadata(changeDir: string, metadata: ChangeMetadata, projectRoot?: string): void {
+  const metaPath = path.join(changeDir, METADATA_FILENAME)
 
   // Validate schema exists
-  validateSchemaName(metadata.schema, projectRoot);
+  validateSchemaName(metadata.schema, projectRoot)
 
   // Validate with Zod
-  const parseResult = ChangeMetadataSchema.safeParse(metadata);
+  const parseResult = ChangeMetadataSchema.safeParse(metadata)
   if (!parseResult.success) {
-    throw new ChangeMetadataError(
-      `Invalid metadata: ${parseResult.error.message}`,
-      metaPath
-    );
+    throw new ChangeMetadataError(`Invalid metadata: ${parseResult.error.message}`, metaPath)
   }
 
   // Write YAML file
-  const content = yaml.stringify(parseResult.data);
+  const content = yaml.stringify(parseResult.data)
   try {
-    fs.writeFileSync(metaPath, content, 'utf-8');
+    fs.writeFileSync(metaPath, content, "utf-8")
   } catch (err) {
-    const ioError = err instanceof Error ? err : new Error(String(err));
-    throw new ChangeMetadataError(
-      `Failed to write metadata: ${ioError.message}`,
-      metaPath,
-      ioError
-    );
+    const ioError = err instanceof Error ? err : new Error(String(err))
+    throw new ChangeMetadataError(`Failed to write metadata: ${ioError.message}`, metaPath, ioError)
   }
 }
 
@@ -183,65 +160,48 @@ export function writeChangeMetadata(
  * @returns The validated metadata, or null if no metadata file exists
  * @throws ChangeMetadataError if the file exists but is invalid
  */
-export function readChangeMetadata(
-  changeDir: string,
-  projectRoot?: string
-): ChangeMetadata | null {
-  const metaPath = path.join(changeDir, METADATA_FILENAME);
+export function readChangeMetadata(changeDir: string, projectRoot?: string): ChangeMetadata | null {
+  const metaPath = path.join(changeDir, METADATA_FILENAME)
 
   if (!fs.existsSync(metaPath)) {
-    return null;
+    return null
   }
 
-  let content: string;
+  let content: string
   try {
-    content = fs.readFileSync(metaPath, 'utf-8');
+    content = fs.readFileSync(metaPath, "utf-8")
   } catch (err) {
-    const ioError = err instanceof Error ? err : new Error(String(err));
-    throw new ChangeMetadataError(
-      `Failed to read metadata: ${ioError.message}`,
-      metaPath,
-      ioError
-    );
+    const ioError = err instanceof Error ? err : new Error(String(err))
+    throw new ChangeMetadataError(`Failed to read metadata: ${ioError.message}`, metaPath, ioError)
   }
 
-  let parsed: unknown;
+  let parsed: unknown
   try {
-    parsed = yaml.parse(content);
+    parsed = yaml.parse(content)
   } catch (err) {
-    const parseError = err instanceof Error ? err : new Error(String(err));
-    throw new ChangeMetadataError(
-      `Invalid YAML in metadata file: ${parseError.message}`,
-      metaPath,
-      parseError
-    );
+    const parseError = err instanceof Error ? err : new Error(String(err))
+    throw new ChangeMetadataError(`Invalid YAML in metadata file: ${parseError.message}`, metaPath, parseError)
   }
 
   // Validate with Zod
-  const parseResult = ChangeMetadataSchema.safeParse(parsed);
+  const parseResult = ChangeMetadataSchema.safeParse(parsed)
   if (!parseResult.success) {
-    throw new ChangeMetadataError(
-      `Invalid metadata: ${parseResult.error.message}`,
-      metaPath
-    );
+    throw new ChangeMetadataError(`Invalid metadata: ${parseResult.error.message}`, metaPath)
   }
 
   // Validate that the schema exists
-  const availableSchemas = listSchemas(projectRoot);
+  const availableSchemas = listSchemas(projectRoot)
   if (!availableSchemas.includes(parseResult.data.schema)) {
-    throw new ChangeMetadataError(
-      `Unknown schema '${parseResult.data.schema}'. Available: ${availableSchemas.join(', ')}`,
-      metaPath
-    );
+    throw new ChangeMetadataError(`Unknown schema '${parseResult.data.schema}'. Available: ${availableSchemas.join(", ")}`, metaPath)
   }
 
-  return parseResult.data;
+  return parseResult.data
 }
 
 export interface ResolveSchemaForChangeOptions {
-  metadata?: ChangeMetadata | null;
+  metadata?: ChangeMetadata | null
   /** Pre-read project config; suppresses the fallback config read when provided. */
-  projectConfig?: ProjectConfig | null;
+  projectConfig?: ProjectConfig | null
 }
 
 /**
@@ -257,36 +217,30 @@ export interface ResolveSchemaForChangeOptions {
  * @param explicitSchema - Optional explicit schema override
  * @returns The resolved schema name
  */
-export function resolveSchemaForChange(
-  changeDir: string,
-  explicitSchema?: string,
-  projectRootOverride?: string,
-  options: ResolveSchemaForChangeOptions = {}
-): string {
+export function resolveSchemaForChange(changeDir: string, explicitSchema?: string, projectRootOverride?: string, options: ResolveSchemaForChangeOptions = {}): string {
   // Derive project root from changeDir (changeDir is typically projectRoot/openspec/changes/change-name)
-  const projectRoot = projectRootOverride ?? path.resolve(changeDir, '../../..');
+  const projectRoot = projectRootOverride ?? path.resolve(changeDir, "../../..")
 
   // 1. Explicit override wins
   if (explicitSchema) {
-    return explicitSchema;
+    return explicitSchema
   }
 
-  const metadata =
-    options.metadata !== undefined ? options.metadata : readChangeMetadata(changeDir, projectRoot);
+  const metadata = options.metadata !== undefined ? options.metadata : readChangeMetadata(changeDir, projectRoot)
   if (metadata?.schema) {
-    return metadata.schema;
+    return metadata.schema
   }
 
   // 3. Try reading from project config when metadata is absent.
   if (options.projectConfig !== undefined) {
     if (options.projectConfig?.schema) {
-      return options.projectConfig.schema;
+      return options.projectConfig.schema
     }
   } else {
     try {
-      const config = readProjectConfig(projectRoot);
+      const config = readProjectConfig(projectRoot)
       if (config?.schema) {
-        return config.schema;
+        return config.schema
       }
     } catch {
       // If config read fails, fall back to default
@@ -294,7 +248,7 @@ export function resolveSchemaForChange(
   }
 
   // 4. Default
-  return 'spec-driven';
+  return "spec-driven"
 }
 
 export interface MetadataMarker {
@@ -302,17 +256,17 @@ export interface MetadataMarker {
    * True when the metadata parses under ChangeMetadataSchema, sets
    * the requested boolean marker to true, and names a schema that loads.
    */
-  declared: boolean;
+  declared: boolean
   /**
    * Set when the marker cannot be honored: it appears in a file that
    * fails the metadata contract, or the metadata file exists but cannot be
    * read at all (so whether the marker is set cannot even be determined).
    */
-  invalidReason?: string;
+  invalidReason?: string
 }
 
 /** @deprecated Use MetadataMarker. */
-export type SkipSpecsMarker = MetadataMarker;
+export type SkipSpecsMarker = MetadataMarker
 
 /**
  * Non-throwing read of the skip_specs marker. The marker only counts when the
@@ -328,7 +282,7 @@ export type SkipSpecsMarker = MetadataMarker;
  * yields invalidReason so callers can say why.
  */
 export function readSkipSpecsMarker(changeDir: string): MetadataMarker {
-  return readBooleanMarker(changeDir, 'skip_specs');
+  return readBooleanMarker(changeDir, "skip_specs")
 }
 
 /**
@@ -342,7 +296,7 @@ export function readSkipSpecsMarker(changeDir: string): MetadataMarker {
  * from git, so it is the author's call.
  */
 export function readRetireCapabilitiesMarker(changeDir: string): MetadataMarker {
-  return readBooleanMarker(changeDir, 'retire_capabilities');
+  return readBooleanMarker(changeDir, "retire_capabilities")
 }
 
 /**
@@ -360,43 +314,39 @@ export function readRetireCapabilitiesMarker(changeDir: string): MetadataMarker 
  * characters never leave this function.
  */
 function unhonorable(reason: string): MetadataMarker {
-  return { declared: false, invalidReason: reason.replace(/[\u0000-\u001f\u007f]/g, '?') };
+  return { declared: false, invalidReason: reason.replace(/[\u0000-\u001f\u007f]/g, "?") }
 }
 
-function readBooleanMarker(
-  changeDir: string,
-  key: 'skip_specs' | 'retire_capabilities'
-): MetadataMarker {
-  let raw: string;
+function readBooleanMarker(changeDir: string, key: "skip_specs" | "retire_capabilities"): MetadataMarker {
+  let raw: string
   try {
-    raw = fs.readFileSync(path.join(changeDir, METADATA_FILENAME), 'utf-8');
+    raw = fs.readFileSync(path.join(changeDir, METADATA_FILENAME), "utf-8")
   } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
-      return { declared: false };
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return { declared: false }
     }
     // The file exists but cannot be read (EACCES, EISDIR, ...). Status and
     // instructions reject the change outright here, and whether a marker is
     // set cannot be determined - fail closed rather than let archive treat
     // the change as unmarked while every metadata-reading surface errors.
-    const message =
-      err instanceof Error ? err.message : String(err);
-    return unhonorable(`the metadata file cannot be read (${message})`);
+    const message = err instanceof Error ? err.message : String(err)
+    return unhonorable(`the metadata file cannot be read (${message})`)
   }
 
-  let parsed: unknown;
+  let parsed: unknown
   try {
-    parsed = yaml.parse(raw);
+    parsed = yaml.parse(raw)
   } catch {
     // Anchored so a comment like "# maybe add skip_specs later" does not
     // claim the marker was set.
-    const mentioned = new RegExp(`^\\s*(['"]?)${key}\\1\\s*:`, 'm').test(raw);
-    return mentioned ? unhonorable('the file is not valid YAML') : { declared: false };
+    const mentioned = new RegExp(`^\\s*(['"]?)${key}\\1\\s*:`, "m").test(raw)
+    return mentioned ? unhonorable("the file is not valid YAML") : { declared: false }
   }
 
-  const result = ChangeMetadataSchema.safeParse(parsed);
+  const result = ChangeMetadataSchema.safeParse(parsed)
   if (result.success) {
     if (result.data[key] !== true) {
-      return { declared: false };
+      return { declared: false }
     }
     // Schema loading is checked only when the marker is set: a broken schema
     // on an ordinary change is status's problem to report, but honoring a
@@ -406,16 +356,16 @@ function readBooleanMarker(
     // resolveSchema alone would normalize and accept); resolveSchema then
     // proves the schema actually parses. Any failure fails closed.
     try {
-      const projectRoot = path.resolve(changeDir, '../../..');
+      const projectRoot = path.resolve(changeDir, "../../..")
       if (!listSchemas(projectRoot).includes(result.data.schema)) {
-        return unhonorable(`schema: unknown schema '${result.data.schema}'`);
+        return unhonorable(`schema: unknown schema '${result.data.schema}'`)
       }
-      resolveSchema(result.data.schema, projectRoot);
+      resolveSchema(result.data.schema, projectRoot)
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      return unhonorable(message);
+      const message = err instanceof Error ? err.message : String(err)
+      return unhonorable(message)
     }
-    return { declared: true };
+    return { declared: true }
   }
 
   // Key presence, not value: skip_specs: "yes" must surface as unhonorable,
@@ -423,15 +373,11 @@ function readBooleanMarker(
   // marker they set. An explicit skip_specs: false is the opposite of setting
   // the marker, so it must not drag unrelated metadata problems into
   // validate - the change simply is not marked.
-  const markerMentioned =
-    typeof parsed === 'object' &&
-    parsed !== null &&
-    key in parsed &&
-    (parsed as Record<string, unknown>)[key] !== false;
+  const markerMentioned = typeof parsed === "object" && parsed !== null && key in parsed && (parsed as Record<string, unknown>)[key] !== false
   if (markerMentioned) {
-    const first = result.error.issues[0];
-    const where = first.path.length > 0 ? `${first.path.join('.')}: ` : '';
-    return unhonorable(`${where}${first.message}`);
+    const first = result.error.issues[0]
+    const where = first.path.length > 0 ? `${first.path.join(".")}: ` : ""
+    return unhonorable(`${where}${first.message}`)
   }
-  return { declared: false };
+  return { declared: false }
 }

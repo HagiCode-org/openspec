@@ -4,9 +4,9 @@
  * Functions for generating command files using tool adapters.
  */
 
-import type { CommandContent, ToolCommandAdapter, GeneratedCommand } from './types.js';
-import { getInvocationForAdapter, needsInvocationRewrite } from './invocation.js';
-import { transformCommandInvocations } from '../../utils/command-references.js';
+import type { CommandContent, ToolCommandAdapter, GeneratedCommand } from "./types.js"
+import { getInvocationForAdapter, needsInvocationRewrite } from "./invocation.js"
+import { transformCommandInvocations } from "../../utils/command-references.js"
 
 /**
  * Generate a single command file using the provided adapter.
@@ -22,19 +22,14 @@ import { transformCommandInvocations } from '../../utils/command-references.js';
  * @param adapter - The tool-specific adapter
  * @returns Generated command with path and file content
  */
-export function generateCommand(
-  content: CommandContent,
-  adapter: ToolCommandAdapter
-): GeneratedCommand {
-  const invocation = getInvocationForAdapter(adapter);
-  const formatted = needsInvocationRewrite(invocation)
-    ? { ...content, body: transformCommandInvocations(content.body, invocation) }
-    : content;
+export function generateCommand(content: CommandContent, adapter: ToolCommandAdapter): GeneratedCommand {
+  const invocation = getInvocationForAdapter(adapter)
+  const formatted = needsInvocationRewrite(invocation) ? { ...content, body: transformCommandInvocations(content.body, invocation) } : content
 
   return {
     path: adapter.getFilePath(content.id),
     fileContent: adapter.formatFile(formatted),
-  };
+  }
 }
 
 /**
@@ -43,9 +38,6 @@ export function generateCommand(
  * @param adapter - The tool-specific adapter
  * @returns Array of generated commands with paths and file contents
  */
-export function generateCommands(
-  contents: CommandContent[],
-  adapter: ToolCommandAdapter
-): GeneratedCommand[] {
-  return contents.map((content) => generateCommand(content, adapter));
+export function generateCommands(contents: CommandContent[], adapter: ToolCommandAdapter): GeneratedCommand[] {
+  return contents.map((content) => generateCommand(content, adapter))
 }

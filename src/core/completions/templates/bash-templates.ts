@@ -27,4 +27,4 @@ _openspec_complete_schemas() {
   local schemas
   schemas=$(openspec __complete schemas 2>/dev/null | cut -f1)
   COMPREPLY=($(compgen -W "$schemas" -- "$cur"))
-}`;
+}`

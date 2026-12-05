@@ -5,15 +5,15 @@
  * who pulls it is not asked again.
  */
 
-import { Document, isMap, parseDocument } from 'yaml';
-import { FileSystemUtils } from '../utils/file-system.js';
-import { readProjectConfig, resolveConfigFilePath } from './project-config.js';
+import { Document, isMap, parseDocument } from "yaml"
+import { FileSystemUtils } from "../utils/file-system.js"
+import { readProjectConfig, resolveConfigFilePath } from "./project-config.js"
 
-const KEY = 'skillsScope';
+const KEY = "skillsScope"
 
 /** Whether the project recorded that its skills stay in the repository. */
 export function keepsProjectSkills(projectPath: string): boolean {
-  return readProjectConfig(projectPath)?.skillsScope === 'project';
+  return readProjectConfig(projectPath)?.skillsScope === "project"
 }
 
 /**
@@ -23,19 +23,19 @@ export function keepsProjectSkills(projectPath: string): boolean {
  * isn't a map): the choice is then not saved and update asks again.
  */
 export async function rememberProjectSkills(projectPath: string): Promise<string | undefined> {
-  const configPath = resolveConfigFilePath(projectPath);
+  const configPath = resolveConfigFilePath(projectPath)
   if (!configPath) {
-    const file = FileSystemUtils.resolveProjectArtifactPath(projectPath, 'openspec/config.yaml');
-    await FileSystemUtils.writeFile(file, `schema: spec-driven\n${KEY}: project\n`);
-    return file;
+    const file = FileSystemUtils.resolveProjectArtifactPath(projectPath, "openspec/config.yaml")
+    await FileSystemUtils.writeFile(file, `schema: spec-driven\n${KEY}: project\n`)
+    return file
   }
-  FileSystemUtils.assertProjectArtifactPath(projectPath, configPath);
-  const parsed = parseDocument(await FileSystemUtils.readFile(configPath));
-  if (parsed.errors.length > 0 || (parsed.contents !== null && !isMap(parsed.contents))) return undefined;
-  const doc: Document = parsed;
-  doc.set(KEY, 'project');
-  await FileSystemUtils.writeFile(configPath, doc.toString());
-  return configPath;
+  FileSystemUtils.assertProjectArtifactPath(projectPath, configPath)
+  const parsed = parseDocument(await FileSystemUtils.readFile(configPath))
+  if (parsed.errors.length > 0 || (parsed.contents !== null && !isMap(parsed.contents))) return undefined
+  const doc: Document = parsed
+  doc.set(KEY, "project")
+  await FileSystemUtils.writeFile(configPath, doc.toString())
+  return configPath
 }
 
 /**
@@ -44,11 +44,11 @@ export async function rememberProjectSkills(projectPath: string): Promise<string
  * a config it can't edit safely as it is.
  */
 export async function forgetProjectSkills(projectPath: string): Promise<void> {
-  const configPath = resolveConfigFilePath(projectPath);
-  if (!configPath) return;
-  FileSystemUtils.assertProjectArtifactPath(projectPath, configPath);
-  const parsed = parseDocument(await FileSystemUtils.readFile(configPath));
-  if (parsed.errors.length > 0 || !isMap(parsed.contents) || !parsed.has(KEY)) return;
-  parsed.delete(KEY);
-  await FileSystemUtils.writeFile(configPath, parsed.toString());
+  const configPath = resolveConfigFilePath(projectPath)
+  if (!configPath) return
+  FileSystemUtils.assertProjectArtifactPath(projectPath, configPath)
+  const parsed = parseDocument(await FileSystemUtils.readFile(configPath))
+  if (parsed.errors.length > 0 || !isMap(parsed.contents) || !parsed.has(KEY)) return
+  parsed.delete(KEY)
+  await FileSystemUtils.writeFile(configPath, parsed.toString())
 }

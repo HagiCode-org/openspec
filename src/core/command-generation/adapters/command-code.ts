@@ -7,20 +7,17 @@
  * OpenCode use. See https://commandcode.ai/docs/reference/slash-commands.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
 
-const COMMAND_CODE_INPUT_HEADING = /^\*\*Input\*\*:[^\n]*$/m;
+const COMMAND_CODE_INPUT_HEADING = /^\*\*Input\*\*:[^\n]*$/m
 
 function injectCommandCodeArgs(body: string): string {
   if (/^\*\*Provided arguments\*\*:\s*(?:\$(?:ARGUMENTS|@)|\$\{(?:ARGUMENTS|@)\})\s*$/m.test(body)) {
-    return body;
+    return body
   }
 
-  return body.replace(
-    COMMAND_CODE_INPUT_HEADING,
-    (heading) => `${heading}\n**Provided arguments**: $ARGUMENTS`
-  );
+  return body.replace(COMMAND_CODE_INPUT_HEADING, (heading) => `${heading}\n**Provided arguments**: $ARGUMENTS`)
 }
 
 /**
@@ -32,13 +29,13 @@ function injectCommandCodeArgs(body: string): string {
  * arguments only where the body includes one of its argument placeholders.
  */
 export const commandCodeAdapter: ToolCommandAdapter = {
-  toolId: 'command-code',
+  toolId: "command-code",
 
   getFilePath(commandId: string): string {
-    return path.join('.commandcode', 'commands', `opsx-${commandId}.md`);
+    return path.join(".commandcode", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
-    return `${injectCommandCodeArgs(content.body)}\n`;
+    return `${injectCommandCodeArgs(content.body)}\n`
   },
-};
+}

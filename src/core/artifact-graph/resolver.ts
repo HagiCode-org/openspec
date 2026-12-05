@@ -1,10 +1,10 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { getGlobalDataDir } from '../global-config.js';
-import { FileSystemUtils } from '../../utils/file-system.js';
-import { parseSchema, SchemaValidationError } from './schema.js';
-import type { SchemaYaml } from './types.js';
+import * as fs from "node:fs"
+import * as path from "node:path"
+import { fileURLToPath } from "node:url"
+import { getGlobalDataDir } from "../global-config.js"
+import { FileSystemUtils } from "../../utils/file-system.js"
+import { parseSchema, SchemaValidationError } from "./schema.js"
+import type { SchemaYaml } from "./types.js"
 
 /**
  * Error thrown when loading a schema fails.
@@ -13,14 +13,14 @@ export class SchemaLoadError extends Error {
   constructor(
     message: string,
     public readonly schemaPath: string,
-    public readonly cause?: Error
+    public readonly cause?: Error,
   ) {
-    super(message);
-    this.name = 'SchemaLoadError';
+    super(message)
+    this.name = "SchemaLoadError"
   }
 }
 
-let packageSchemasDirOverride: (() => string) | undefined;
+let packageSchemasDirOverride: (() => string) | undefined
 
 /**
  * Points the built-in schemas at another directory. The standalone binary has
@@ -28,7 +28,7 @@ let packageSchemasDirOverride: (() => string) | undefined;
  * embedded schemas; it runs only when a command first needs them.
  */
 export function setPackageSchemasDir(resolveDir: () => string): void {
-  packageSchemasDirOverride = resolveDir;
+  packageSchemasDirOverride = resolveDir
 }
 
 /**
@@ -36,17 +36,17 @@ export function setPackageSchemasDir(resolveDir: () => string): void {
  * Uses import.meta.url to resolve relative to the current module.
  */
 export function getPackageSchemasDir(): string {
-  if (packageSchemasDirOverride) return packageSchemasDirOverride();
-  const currentFile = fileURLToPath(import.meta.url);
+  if (packageSchemasDirOverride) return packageSchemasDirOverride()
+  const currentFile = fileURLToPath(import.meta.url)
   // Navigate from dist/core/artifact-graph/ to package root's schemas/
-  return path.join(path.dirname(currentFile), '..', '..', '..', 'schemas');
+  return path.join(path.dirname(currentFile), "..", "..", "..", "schemas")
 }
 
 /**
  * Gets the user's schema override directory path.
  */
 export function getUserSchemasDir(): string {
-  return path.join(getGlobalDataDir(), 'schemas');
+  return path.join(getGlobalDataDir(), "schemas")
 }
 
 /**
@@ -55,7 +55,7 @@ export function getUserSchemasDir(): string {
  * @returns The path to the project's schemas directory
  */
 export function getProjectSchemasDir(projectRoot: string): string {
-  return path.join(projectRoot, 'openspec', 'schemas');
+  return path.join(projectRoot, "openspec", "schemas")
 }
 
 /**
@@ -82,31 +82,26 @@ export function getProjectSchemasDir(projectRoot: string): string {
  * hide a legitimate schema.
  */
 function isOwnedTransientSchemaDir(name: string): boolean {
-  return (
-    name.startsWith('.fork-staging-') ||
-    name.includes('.fork-backup-') ||
-    name.startsWith('.init-staging-') ||
-    name.includes('.init-backup-')
-  );
+  return name.startsWith(".fork-staging-") || name.includes(".fork-backup-") || name.startsWith(".init-staging-") || name.includes(".init-backup-")
 }
 
 export function isSchemaDir(parentDir: string, entry: fs.Dirent): boolean {
   if (isOwnedTransientSchemaDir(entry.name)) {
-    return false;
+    return false
   }
   if (entry.isDirectory()) {
-    return true;
+    return true
   }
   if (entry.isSymbolicLink()) {
     try {
       // statSync follows the link; isDirectory() reflects the target type.
-      return fs.statSync(path.join(parentDir, entry.name)).isDirectory();
+      return fs.statSync(path.join(parentDir, entry.name)).isDirectory()
     } catch {
       // Broken symlink (dangling target) — statSync throws; treat as non-dir.
-      return false;
+      return false
     }
   }
-  return false;
+  return false
 }
 
 /**
@@ -115,17 +110,17 @@ export function isSchemaDir(parentDir: string, entry: fs.Dirent): boolean {
  * external user schema links are an intentionally supported workflow.
  */
 function getSchemaCandidateDir(schemasDir: string, name: string): string | null {
-  const schemaDir = path.join(schemasDir, name);
-  const schemaPath = path.join(schemaDir, 'schema.yaml');
+  const schemaDir = path.join(schemasDir, name)
+  const schemaPath = path.join(schemaDir, "schema.yaml")
   if (!fs.existsSync(schemaPath)) {
-    return null;
+    return null
   }
 
   try {
-    FileSystemUtils.assertPathWithin(schemaDir, schemaPath);
-    return schemaDir;
+    FileSystemUtils.assertPathWithin(schemaDir, schemaPath)
+    return schemaDir
   } catch {
-    return null;
+    return null
   }
 }
 
@@ -144,43 +139,32 @@ function getSchemaCandidateDir(schemasDir: string, name: string): string | null 
  * @param projectRoot - Optional project root directory for project-local schema resolution
  * @returns The path to the schema directory, or null if not found
  */
-export function getSchemaDir(
-  name: string,
-  projectRoot?: string
-): string | null {
-  if (
-    name.length === 0 ||
-    name === '.' ||
-    name === '..' ||
-    /[\\/]/u.test(name) ||
-    /^[A-Za-z]:/u.test(name) ||
-    path.posix.isAbsolute(name) ||
-    path.win32.isAbsolute(name)
-  ) {
-    return null;
+export function getSchemaDir(name: string, projectRoot?: string): string | null {
+  if (name.length === 0 || name === "." || name === ".." || /[\\/]/u.test(name) || /^[A-Za-z]:/u.test(name) || path.posix.isAbsolute(name) || path.win32.isAbsolute(name)) {
+    return null
   }
 
   // 1. Check project-local directory (if projectRoot provided)
   if (projectRoot) {
-    const projectDir = getSchemaCandidateDir(getProjectSchemasDir(projectRoot), name);
+    const projectDir = getSchemaCandidateDir(getProjectSchemasDir(projectRoot), name)
     if (projectDir) {
-      return projectDir;
+      return projectDir
     }
   }
 
   // 2. Check user override directory
-  const userDir = getSchemaCandidateDir(getUserSchemasDir(), name);
+  const userDir = getSchemaCandidateDir(getUserSchemasDir(), name)
   if (userDir) {
-    return userDir;
+    return userDir
   }
 
   // 3. Check package built-in directory
-  const packageDir = getSchemaCandidateDir(getPackageSchemasDir(), name);
+  const packageDir = getSchemaCandidateDir(getPackageSchemasDir(), name)
   if (packageDir) {
-    return packageDir;
+    return packageDir
   }
 
-  return null;
+  return null
 }
 
 /**
@@ -201,47 +185,33 @@ export function getSchemaDir(
  */
 export function resolveSchema(name: string, projectRoot?: string): SchemaYaml {
   // Normalize name (remove .yaml extension if provided)
-  const normalizedName = name.replace(/\.ya?ml$/, '');
+  const normalizedName = name.replace(/\.ya?ml$/, "")
 
-  const schemaDir = getSchemaDir(normalizedName, projectRoot);
+  const schemaDir = getSchemaDir(normalizedName, projectRoot)
   if (!schemaDir) {
-    const availableSchemas = listSchemas(projectRoot);
-    throw new Error(
-      `Schema '${normalizedName}' not found. Available schemas: ${availableSchemas.join(', ')}`
-    );
+    const availableSchemas = listSchemas(projectRoot)
+    throw new Error(`Schema '${normalizedName}' not found. Available schemas: ${availableSchemas.join(", ")}`)
   }
 
-  const schemaPath = path.join(schemaDir, 'schema.yaml');
+  const schemaPath = path.join(schemaDir, "schema.yaml")
 
   // Load and parse the schema
-  let content: string;
+  let content: string
   try {
-    content = fs.readFileSync(schemaPath, 'utf-8');
+    content = fs.readFileSync(schemaPath, "utf-8")
   } catch (err) {
-    const ioError = err instanceof Error ? err : new Error(String(err));
-    throw new SchemaLoadError(
-      `Failed to read schema at '${schemaPath}': ${ioError.message}`,
-      schemaPath,
-      ioError
-    );
+    const ioError = err instanceof Error ? err : new Error(String(err))
+    throw new SchemaLoadError(`Failed to read schema at '${schemaPath}': ${ioError.message}`, schemaPath, ioError)
   }
 
   try {
-    return parseSchema(content);
+    return parseSchema(content)
   } catch (err) {
     if (err instanceof SchemaValidationError) {
-      throw new SchemaLoadError(
-        `Invalid schema at '${schemaPath}': ${err.message}`,
-        schemaPath,
-        err
-      );
+      throw new SchemaLoadError(`Invalid schema at '${schemaPath}': ${err.message}`, schemaPath, err)
     }
-    const parseError = err instanceof Error ? err : new Error(String(err));
-    throw new SchemaLoadError(
-      `Failed to parse schema at '${schemaPath}': ${parseError.message}`,
-      schemaPath,
-      parseError
-    );
+    const parseError = err instanceof Error ? err : new Error(String(err))
+    throw new SchemaLoadError(`Failed to parse schema at '${schemaPath}': ${parseError.message}`, schemaPath, parseError)
   }
 }
 
@@ -252,29 +222,29 @@ export function resolveSchema(name: string, projectRoot?: string): SchemaYaml {
  * @param projectRoot - Optional project root directory for project-local schema resolution
  */
 export function listSchemas(projectRoot?: string): string[] {
-  const schemas = new Set<string>();
+  const schemas = new Set<string>()
 
   // Add package built-in schemas
-  const packageDir = getPackageSchemasDir();
+  const packageDir = getPackageSchemasDir()
   if (fs.existsSync(packageDir)) {
     for (const entry of fs.readdirSync(packageDir, { withFileTypes: true })) {
       if (isSchemaDir(packageDir, entry)) {
-        const schemaPath = path.join(packageDir, entry.name, 'schema.yaml');
+        const schemaPath = path.join(packageDir, entry.name, "schema.yaml")
         if (fs.existsSync(schemaPath)) {
-          schemas.add(entry.name);
+          schemas.add(entry.name)
         }
       }
     }
   }
 
   // Add user override schemas (may override package schemas)
-  const userDir = getUserSchemasDir();
+  const userDir = getUserSchemasDir()
   if (fs.existsSync(userDir)) {
     for (const entry of fs.readdirSync(userDir, { withFileTypes: true })) {
       if (isSchemaDir(userDir, entry)) {
-        const schemaPath = path.join(userDir, entry.name, 'schema.yaml');
+        const schemaPath = path.join(userDir, entry.name, "schema.yaml")
         if (fs.existsSync(schemaPath)) {
-          schemas.add(entry.name);
+          schemas.add(entry.name)
         }
       }
     }
@@ -282,30 +252,30 @@ export function listSchemas(projectRoot?: string): string[] {
 
   // Add project-local schemas (if projectRoot provided)
   if (projectRoot) {
-    const projectDir = getProjectSchemasDir(projectRoot);
+    const projectDir = getProjectSchemasDir(projectRoot)
     if (fs.existsSync(projectDir)) {
       for (const entry of fs.readdirSync(projectDir, { withFileTypes: true })) {
         if (isSchemaDir(projectDir, entry)) {
-          const schemaPath = path.join(projectDir, entry.name, 'schema.yaml');
+          const schemaPath = path.join(projectDir, entry.name, "schema.yaml")
           if (fs.existsSync(schemaPath)) {
-            schemas.add(entry.name);
+            schemas.add(entry.name)
           }
         }
       }
     }
   }
 
-  return Array.from(schemas).sort();
+  return Array.from(schemas).sort()
 }
 
 /**
  * Schema info with metadata (name, description, artifacts).
  */
 export interface SchemaInfo {
-  name: string;
-  description: string;
-  artifacts: string[];
-  source: 'project' | 'user' | 'package';
+  name: string
+  description: string
+  artifacts: string[]
+  source: "project" | "user" | "package"
 }
 
 /**
@@ -315,26 +285,26 @@ export interface SchemaInfo {
  * @param projectRoot - Optional project root directory for project-local schema resolution
  */
 export function listSchemasWithInfo(projectRoot?: string): SchemaInfo[] {
-  const schemas: SchemaInfo[] = [];
-  const seenNames = new Set<string>();
+  const schemas: SchemaInfo[] = []
+  const seenNames = new Set<string>()
 
   // Add project-local schemas first (highest priority, if projectRoot provided)
   if (projectRoot) {
-    const projectDir = getProjectSchemasDir(projectRoot);
+    const projectDir = getProjectSchemasDir(projectRoot)
     if (fs.existsSync(projectDir)) {
       for (const entry of fs.readdirSync(projectDir, { withFileTypes: true })) {
         if (isSchemaDir(projectDir, entry)) {
-          const schemaPath = path.join(projectDir, entry.name, 'schema.yaml');
+          const schemaPath = path.join(projectDir, entry.name, "schema.yaml")
           if (fs.existsSync(schemaPath)) {
             try {
-              const schema = parseSchema(fs.readFileSync(schemaPath, 'utf-8'));
+              const schema = parseSchema(fs.readFileSync(schemaPath, "utf-8"))
               schemas.push({
                 name: entry.name,
-                description: schema.description || '',
+                description: schema.description || "",
                 artifacts: schema.artifacts.map((a) => a.id),
-                source: 'project',
-              });
-              seenNames.add(entry.name);
+                source: "project",
+              })
+              seenNames.add(entry.name)
             } catch {
               // Skip invalid schemas
             }
@@ -345,21 +315,21 @@ export function listSchemasWithInfo(projectRoot?: string): SchemaInfo[] {
   }
 
   // Add user override schemas (if not overridden by project)
-  const userDir = getUserSchemasDir();
+  const userDir = getUserSchemasDir()
   if (fs.existsSync(userDir)) {
     for (const entry of fs.readdirSync(userDir, { withFileTypes: true })) {
       if (isSchemaDir(userDir, entry) && !seenNames.has(entry.name)) {
-        const schemaPath = path.join(userDir, entry.name, 'schema.yaml');
+        const schemaPath = path.join(userDir, entry.name, "schema.yaml")
         if (fs.existsSync(schemaPath)) {
           try {
-            const schema = parseSchema(fs.readFileSync(schemaPath, 'utf-8'));
+            const schema = parseSchema(fs.readFileSync(schemaPath, "utf-8"))
             schemas.push({
               name: entry.name,
-              description: schema.description || '',
+              description: schema.description || "",
               artifacts: schema.artifacts.map((a) => a.id),
-              source: 'user',
-            });
-            seenNames.add(entry.name);
+              source: "user",
+            })
+            seenNames.add(entry.name)
           } catch {
             // Skip invalid schemas
           }
@@ -369,20 +339,20 @@ export function listSchemasWithInfo(projectRoot?: string): SchemaInfo[] {
   }
 
   // Add package built-in schemas (if not overridden by project or user)
-  const packageDir = getPackageSchemasDir();
+  const packageDir = getPackageSchemasDir()
   if (fs.existsSync(packageDir)) {
     for (const entry of fs.readdirSync(packageDir, { withFileTypes: true })) {
       if (isSchemaDir(packageDir, entry) && !seenNames.has(entry.name)) {
-        const schemaPath = path.join(packageDir, entry.name, 'schema.yaml');
+        const schemaPath = path.join(packageDir, entry.name, "schema.yaml")
         if (fs.existsSync(schemaPath)) {
           try {
-            const schema = parseSchema(fs.readFileSync(schemaPath, 'utf-8'));
+            const schema = parseSchema(fs.readFileSync(schemaPath, "utf-8"))
             schemas.push({
               name: entry.name,
-              description: schema.description || '',
+              description: schema.description || "",
               artifacts: schema.artifacts.map((a) => a.id),
-              source: 'package',
-            });
+              source: "package",
+            })
           } catch {
             // Skip invalid schemas
           }
@@ -391,5 +361,5 @@ export function listSchemasWithInfo(projectRoot?: string): SchemaInfo[] {
     }
   }
 
-  return schemas.sort((a, b) => a.name.localeCompare(b.name));
+  return schemas.sort((a, b) => a.name.localeCompare(b.name))
 }

@@ -9,22 +9,22 @@
  * enabling it.
  */
 
-const ON_VALUES = new Set(['1', 'true', 'yes', 'on']);
-const OFF_VALUES = new Set(['', '0', 'false', 'no', 'off']);
+const ON_VALUES = new Set(["1", "true", "yes", "on"])
+const OFF_VALUES = new Set(["", "0", "false", "no", "off"])
 
 /** True when `DO_NOT_TRACK` is set to anything but an explicit off-value. */
 export function isDoNotTrackSet(env: NodeJS.ProcessEnv = process.env): boolean {
-  const value = env.DO_NOT_TRACK;
-  return value !== undefined && !OFF_VALUES.has(value.trim().toLowerCase());
+  const value = env.DO_NOT_TRACK
+  return value !== undefined && !OFF_VALUES.has(value.trim().toLowerCase())
 }
 
 /** True when `OPENSPEC_TELEMETRY` is set to anything but an explicit on-value. */
 export function isTelemetryDisabledByEnv(env: NodeJS.ProcessEnv = process.env): boolean {
-  const value = env.OPENSPEC_TELEMETRY;
-  return value !== undefined && !ON_VALUES.has(value.trim().toLowerCase());
+  const value = env.OPENSPEC_TELEMETRY
+  return value !== undefined && !ON_VALUES.has(value.trim().toLowerCase())
 }
 
 /** True when either opt-out signal asks us to stay off the network. */
 export function isTelemetryOptedOutByEnv(env: NodeJS.ProcessEnv = process.env): boolean {
-  return isTelemetryDisabledByEnv(env) || isDoNotTrackSet(env);
+  return isTelemetryDisabledByEnv(env) || isDoNotTrackSet(env)
 }

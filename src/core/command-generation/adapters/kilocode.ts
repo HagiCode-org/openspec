@@ -5,8 +5,8 @@
  * Kilo Code workflows don't use frontmatter.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
 
 /**
  * Kilo Code adapter for command generation.
@@ -14,14 +14,14 @@ import type { CommandContent, ToolCommandAdapter } from '../types.js';
  * Format: Plain markdown without frontmatter
  */
 export const kilocodeAdapter: ToolCommandAdapter = {
-  toolId: 'kilocode',
+  toolId: "kilocode",
 
   getFilePath(commandId: string): string {
-    return path.join('.kilo', 'command', `opsx-${commandId}.md`);
+    return path.join(".kilo", "command", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
     return `${content.body}
-`;
+`
   },
-};
+}

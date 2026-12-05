@@ -1,13 +1,13 @@
-import { promises as fs } from 'fs';
-import path from 'path';
-import { assertDiscoveredSpecFile } from './spec-path-containment.js';
-import { parseDeltaSpec } from '../core/parsers/requirement-blocks.js';
+import { promises as fs } from "fs"
+import path from "path"
+import { assertDiscoveredSpecFile } from "./spec-path-containment.js"
+import { parseDeltaSpec } from "../core/parsers/requirement-blocks.js"
 
 export interface DiscoveredSpec {
   /** Spec id relative to the specs root, forward-slash separated on every platform (e.g. "web" or "platform/session-layout"). */
-  id: string;
+  id: string
   /** Path to the spec.md file (absolute if the specs root is absolute). */
-  specFile: string;
+  specFile: string
 }
 
 /**
@@ -27,50 +27,50 @@ export interface DiscoveredSpec {
  * recreate the exact data-loss class #1353 is closing.
  */
 export async function discoverSpecFiles(specsRoot: string): Promise<DiscoveredSpec[]> {
-  const results: DiscoveredSpec[] = [];
+  const results: DiscoveredSpec[] = []
   const walk = async (dir: string, segments: string[]): Promise<void> => {
-    let entries;
+    let entries
     try {
-      entries = await fs.readdir(dir, { withFileTypes: true });
+      entries = await fs.readdir(dir, { withFileTypes: true })
     } catch (err: any) {
-      if (err?.code === 'ENOENT') return;
-      throw err;
+      if (err?.code === "ENOENT") return
+      throw err
     }
     for (const entry of entries) {
-      if (entry.name.startsWith('.')) continue;
+      if (entry.name.startsWith(".")) continue
       if (entry.isDirectory()) {
-        await walk(path.join(dir, entry.name), [...segments, entry.name]);
-      } else if (entry.name === 'spec.md' && segments.length > 0) {
-        const specFile = path.join(dir, entry.name);
+        await walk(path.join(dir, entry.name), [...segments, entry.name])
+      } else if (entry.name === "spec.md" && segments.length > 0) {
+        const specFile = path.join(dir, entry.name)
         if (entry.isFile()) {
-          assertDiscoveredSpecFile(specsRoot, specFile);
-          results.push({ id: segments.join('/'), specFile });
+          assertDiscoveredSpecFile(specsRoot, specFile)
+          results.push({ id: segments.join("/"), specFile })
         } else if (entry.isSymbolicLink()) {
           try {
             if ((await fs.stat(specFile)).isFile()) {
-              assertDiscoveredSpecFile(specsRoot, specFile);
-              results.push({ id: segments.join('/'), specFile });
+              assertDiscoveredSpecFile(specsRoot, specFile)
+              results.push({ id: segments.join("/"), specFile })
             }
           } catch (err: any) {
             // A dangling link is not content; anything else fails loudly.
-            if (err?.code !== 'ENOENT') throw err;
+            if (err?.code !== "ENOENT") throw err
           }
         }
       }
     }
-  };
-  await walk(specsRoot, []);
+  }
+  await walk(specsRoot, [])
   // Plain code-point comparison, not localeCompare: the latter follows the
   // process's ICU locale, so ordering could vary by OS/CI. Code-point ordering
   // guarantees the deterministic output the docstring promises.
-  return results.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return results.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
 export interface UnreadDeltaFile {
   /** File path relative to the specs root, forward-slash separated. */
-  path: string;
+  path: string
   /** The spec.md the merge path reads for it, relative to the specs root. */
-  expected: string;
+  expected: string
 }
 
 /**
@@ -87,41 +87,40 @@ export interface UnreadDeltaFile {
  * list; any other read failure is thrown. Results are sorted by path.
  */
 export async function findUnreadDeltaFiles(specsRoot: string): Promise<UnreadDeltaFile[]> {
-  const results: UnreadDeltaFile[] = [];
+  const results: UnreadDeltaFile[] = []
   const walk = async (dir: string, segments: string[]): Promise<void> => {
-    let entries;
+    let entries
     try {
-      entries = await fs.readdir(dir, { withFileTypes: true });
+      entries = await fs.readdir(dir, { withFileTypes: true })
     } catch (err: any) {
-      if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') return;
-      throw err;
+      if (err?.code === "ENOENT" || err?.code === "ENOTDIR") return
+      throw err
     }
     for (const entry of entries) {
-      if (entry.name.startsWith('.')) continue;
+      if (entry.name.startsWith(".")) continue
       if (entry.isDirectory()) {
-        await walk(path.join(dir, entry.name), [...segments, entry.name]);
-        continue;
+        await walk(path.join(dir, entry.name), [...segments, entry.name])
+        continue
       }
-      if (!entry.isFile() && !entry.isSymbolicLink()) continue;
-      if (entry.name === 'spec.md' || !entry.name.toLowerCase().endsWith('.md')) continue;
-      const filePath = path.join(dir, entry.name);
-      let content: string;
+      if (!entry.isFile() && !entry.isSymbolicLink()) continue
+      if (entry.name === "spec.md" || !entry.name.toLowerCase().endsWith(".md")) continue
+      const filePath = path.join(dir, entry.name)
+      let content: string
       try {
-        if (entry.isSymbolicLink() && !(await fs.stat(filePath)).isFile()) continue;
-        content = await fs.readFile(filePath, 'utf-8');
+        if (entry.isSymbolicLink() && !(await fs.stat(filePath)).isFile()) continue
+        content = await fs.readFile(filePath, "utf-8")
       } catch (err: any) {
         // A dangling link is not content; anything else fails loudly.
-        if (err?.code === 'ENOENT') continue;
-        throw err;
+        if (err?.code === "ENOENT") continue
+        throw err
       }
-      if (!Object.values(parseDeltaSpec(content).sectionPresence).some(Boolean)) continue;
-      const capability =
-        segments.length > 0 ? segments.join('/') : entry.name.slice(0, -'.md'.length);
-      results.push({ path: [...segments, entry.name].join('/'), expected: `${capability}/spec.md` });
+      if (!Object.values(parseDeltaSpec(content).sectionPresence).some(Boolean)) continue
+      const capability = segments.length > 0 ? segments.join("/") : entry.name.slice(0, -".md".length)
+      results.push({ path: [...segments, entry.name].join("/"), expected: `${capability}/spec.md` })
     }
-  };
-  await walk(specsRoot, []);
-  return results.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+  await walk(specsRoot, [])
+  return results.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 }
 
 /**
@@ -140,25 +139,25 @@ export async function findUnreadDeltaFiles(specsRoot: string): Promise<UnreadDel
  * decide.
  */
 export async function hasAnyFileUnder(dirPath: string): Promise<boolean> {
-  let entries;
+  let entries
   try {
-    entries = await fs.readdir(dirPath, { withFileTypes: true });
+    entries = await fs.readdir(dirPath, { withFileTypes: true })
   } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
-      return false;
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return false
     }
-    throw err;
+    throw err
   }
   for (const entry of entries) {
-    if (entry.name.startsWith('.')) {
-      continue;
+    if (entry.name.startsWith(".")) {
+      continue
     }
     if (entry.isFile() || entry.isSymbolicLink()) {
-      return true;
+      return true
     }
     if (entry.isDirectory() && (await hasAnyFileUnder(path.join(dirPath, entry.name)))) {
-      return true;
+      return true
     }
   }
-  return false;
+  return false
 }

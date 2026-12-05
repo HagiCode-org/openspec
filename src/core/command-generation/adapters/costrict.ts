@@ -4,9 +4,9 @@
  * Formats commands for CoStrict following its frontmatter specification.
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * CoStrict adapter for command generation.
@@ -14,10 +14,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Frontmatter: description, argument-hint
  */
 export const costrictAdapter: ToolCommandAdapter = {
-  toolId: 'costrict',
+  toolId: "costrict",
 
   getFilePath(commandId: string): string {
-    return path.join('.cospec', 'openspec', 'commands', `opsx-${commandId}.md`);
+    return path.join(".cospec", "openspec", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -27,6 +27,6 @@ argument-hint: command arguments
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

@@ -1,37 +1,37 @@
-import { CompletionGenerator } from './types.js';
-import { ZshGenerator } from './generators/zsh-generator.js';
-import { BashGenerator } from './generators/bash-generator.js';
-import { FishGenerator } from './generators/fish-generator.js';
-import { PowerShellGenerator } from './generators/powershell-generator.js';
-import { ZshInstaller } from './installers/zsh-installer.js';
-import { BashInstaller } from './installers/bash-installer.js';
-import { FishInstaller } from './installers/fish-installer.js';
-import { PowerShellInstaller } from './installers/powershell-installer.js';
-import { SupportedShell } from '../../utils/shell-detection.js';
+import { CompletionGenerator } from "./types.js"
+import { ZshGenerator } from "./generators/zsh-generator.js"
+import { BashGenerator } from "./generators/bash-generator.js"
+import { FishGenerator } from "./generators/fish-generator.js"
+import { PowerShellGenerator } from "./generators/powershell-generator.js"
+import { ZshInstaller } from "./installers/zsh-installer.js"
+import { BashInstaller } from "./installers/bash-installer.js"
+import { FishInstaller } from "./installers/fish-installer.js"
+import { PowerShellInstaller } from "./installers/powershell-installer.js"
+import { SupportedShell } from "../../utils/shell-detection.js"
 
 /**
  * Common installation result interface
  */
 export interface InstallationResult {
-  success: boolean;
-  installedPath?: string;
-  backupPath?: string;
-  message: string;
-  instructions?: string[];
-  warnings?: string[];
+  success: boolean
+  installedPath?: string
+  backupPath?: string
+  message: string
+  instructions?: string[]
+  warnings?: string[]
   // Shell-specific optional fields
-  isOhMyZsh?: boolean;
-  zshrcConfigured?: boolean;
-  bashrcConfigured?: boolean;
-  profileConfigured?: boolean;
+  isOhMyZsh?: boolean
+  zshrcConfigured?: boolean
+  bashrcConfigured?: boolean
+  profileConfigured?: boolean
 }
 
 /**
  * Interface for completion installers
  */
 export interface CompletionInstaller {
-  install(script: string): Promise<InstallationResult>;
-  uninstall(): Promise<{ success: boolean; message: string }>;
+  install(script: string): Promise<InstallationResult>
+  uninstall(): Promise<{ success: boolean; message: string }>
   /**
    * True when a completion script file is present at the install path.
    *
@@ -42,7 +42,7 @@ export interface CompletionInstaller {
    * already met the installer, so callers that use this to decide whether to
    * *advertise* completions should not advertise again.
    */
-  isInstalled(): Promise<boolean>;
+  isInstalled(): Promise<boolean>
 }
 
 /**
@@ -50,7 +50,7 @@ export interface CompletionInstaller {
  * This design makes it easy to add support for additional shells
  */
 export class CompletionFactory {
-  private static readonly SUPPORTED_SHELLS: SupportedShell[] = ['zsh', 'bash', 'fish', 'powershell'];
+  private static readonly SUPPORTED_SHELLS: SupportedShell[] = ["zsh", "bash", "fish", "powershell"]
 
   /**
    * Create a completion generator for the specified shell
@@ -61,16 +61,16 @@ export class CompletionFactory {
    */
   static createGenerator(shell: SupportedShell): CompletionGenerator {
     switch (shell) {
-      case 'zsh':
-        return new ZshGenerator();
-      case 'bash':
-        return new BashGenerator();
-      case 'fish':
-        return new FishGenerator();
-      case 'powershell':
-        return new PowerShellGenerator();
+      case "zsh":
+        return new ZshGenerator()
+      case "bash":
+        return new BashGenerator()
+      case "fish":
+        return new FishGenerator()
+      case "powershell":
+        return new PowerShellGenerator()
       default:
-        throw new Error(`Unsupported shell: ${shell}`);
+        throw new Error(`Unsupported shell: ${shell}`)
     }
   }
 
@@ -83,16 +83,16 @@ export class CompletionFactory {
    */
   static createInstaller(shell: SupportedShell): CompletionInstaller {
     switch (shell) {
-      case 'zsh':
-        return new ZshInstaller();
-      case 'bash':
-        return new BashInstaller();
-      case 'fish':
-        return new FishInstaller();
-      case 'powershell':
-        return new PowerShellInstaller();
+      case "zsh":
+        return new ZshInstaller()
+      case "bash":
+        return new BashInstaller()
+      case "fish":
+        return new FishInstaller()
+      case "powershell":
+        return new PowerShellInstaller()
       default:
-        throw new Error(`Unsupported shell: ${shell}`);
+        throw new Error(`Unsupported shell: ${shell}`)
     }
   }
 
@@ -103,7 +103,7 @@ export class CompletionFactory {
    * @returns true if the shell is supported
    */
   static isSupported(shell: string): shell is SupportedShell {
-    return this.SUPPORTED_SHELLS.includes(shell as SupportedShell);
+    return this.SUPPORTED_SHELLS.includes(shell as SupportedShell)
   }
 
   /**
@@ -112,6 +112,6 @@ export class CompletionFactory {
    * @returns Array of supported shell names
    */
   static getSupportedShells(): SupportedShell[] {
-    return [...this.SUPPORTED_SHELLS];
+    return [...this.SUPPORTED_SHELLS]
   }
 }

@@ -8,9 +8,9 @@
  * @see https://qwenlm.github.io/qwen-code-docs/en/users/features/commands/#markdown-file-format-specification-recommended
  */
 
-import path from 'path';
-import type { CommandContent, ToolCommandAdapter } from '../types.js';
-import { escapeYamlValue } from '../yaml.js';
+import path from "path"
+import type { CommandContent, ToolCommandAdapter } from "../types.js"
+import { escapeYamlValue } from "../yaml.js"
 
 /**
  * Qwen adapter for command generation.
@@ -18,10 +18,10 @@ import { escapeYamlValue } from '../yaml.js';
  * Format: Markdown with description frontmatter
  */
 export const qwenAdapter: ToolCommandAdapter = {
-  toolId: 'qwen',
+  toolId: "qwen",
 
   getFilePath(commandId: string): string {
-    return path.join('.qwen', 'commands', `opsx-${commandId}.md`);
+    return path.join(".qwen", "commands", `opsx-${commandId}.md`)
   },
 
   formatFile(content: CommandContent): string {
@@ -30,6 +30,6 @@ description: ${escapeYamlValue(content.description)}
 ---
 
 ${content.body}
-`;
+`
   },
-};
+}

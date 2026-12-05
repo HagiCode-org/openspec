@@ -1,29 +1,29 @@
-import { mkdir } from 'node:fs/promises';
-import path from 'path';
-import { FileSystemUtils } from './file-system.js';
-import { writeChangeMetadata, validateSchemaName } from './change-metadata.js';
-import { formatLocalDate } from './date.js';
-import { readProjectConfig } from '../core/project-config.js';
-import { isKebabId } from '../core/id.js';
-import { resolveSchema } from '../core/artifact-graph/resolver.js';
-import { isNodeErrorCode } from '../core/file-state.js';
-import { isSpecsArtifactPath } from '../core/artifact-graph/outputs.js';
-import type { ChangeMetadata } from '../core/change-metadata/index.js';
+import { mkdir } from "node:fs/promises"
+import path from "path"
+import { FileSystemUtils } from "./file-system.js"
+import { writeChangeMetadata, validateSchemaName } from "./change-metadata.js"
+import { formatLocalDate } from "./date.js"
+import { readProjectConfig } from "../core/project-config.js"
+import { isKebabId } from "../core/id.js"
+import { resolveSchema } from "../core/artifact-graph/resolver.js"
+import { isNodeErrorCode } from "../core/file-state.js"
+import { isSpecsArtifactPath } from "../core/artifact-graph/outputs.js"
+import type { ChangeMetadata } from "../core/change-metadata/index.js"
 
-const DEFAULT_SCHEMA = 'spec-driven';
+const DEFAULT_SCHEMA = "spec-driven"
 
 /**
  * Options for creating a change.
  */
 export interface CreateChangeOptions {
   /** The workflow schema to use (default: 'spec-driven') */
-  schema?: string;
+  schema?: string
   /** Default schema to use when no explicit schema or project config is present */
-  defaultSchema?: string;
+  defaultSchema?: string
   /** Directory that should contain the change directories */
-  changesDir?: string;
+  changesDir?: string
   /** Additional metadata to persist in the change's .openspec.yaml */
-  metadata?: Partial<Pick<ChangeMetadata, 'goal' | 'affected_areas' | 'initiative'>>;
+  metadata?: Partial<Pick<ChangeMetadata, "goal" | "affected_areas" | "initiative">>
 }
 
 /**
@@ -31,17 +31,17 @@ export interface CreateChangeOptions {
  */
 export interface CreateChangeResult {
   /** The schema that was actually used (resolved from options, config, or default) */
-  schema: string;
+  schema: string
   /** Absolute path to the created change directory */
-  changeDir: string;
+  changeDir: string
 }
 
 /**
  * Result of validating a change name.
  */
 export interface ValidationResult {
-  valid: boolean;
-  error?: string;
+  valid: boolean
+  error?: string
 }
 
 /**
@@ -68,44 +68,44 @@ export interface ValidationResult {
  */
 export function validateChangeName(name: string): ValidationResult {
   if (!name) {
-    return { valid: false, error: 'Change name cannot be empty' };
+    return { valid: false, error: "Change name cannot be empty" }
   }
 
   // Filesystem directory components cap at 255 bytes and archive prepends a
   // date prefix; bounding here turns the failure into a validation message
   // instead of a raw ENAMETOOLONG from mkdir.
   if (name.length > 200) {
-    return { valid: false, error: 'Change name is too long (200 characters max)' };
+    return { valid: false, error: "Change name is too long (200 characters max)" }
   }
 
   if (!isKebabId(name)) {
     // Provide specific error messages for common mistakes
     if (/[A-Z]/.test(name)) {
-      return { valid: false, error: 'Change name must be lowercase (use kebab-case)' };
+      return { valid: false, error: "Change name must be lowercase (use kebab-case)" }
     }
     if (/\s/.test(name)) {
-      return { valid: false, error: 'Change name cannot contain spaces (use hyphens instead)' };
+      return { valid: false, error: "Change name cannot contain spaces (use hyphens instead)" }
     }
     if (/_/.test(name)) {
-      return { valid: false, error: 'Change name cannot contain underscores (use hyphens instead)' };
+      return { valid: false, error: "Change name cannot contain underscores (use hyphens instead)" }
     }
-    if (name.startsWith('-')) {
-      return { valid: false, error: 'Change name cannot start with a hyphen' };
+    if (name.startsWith("-")) {
+      return { valid: false, error: "Change name cannot start with a hyphen" }
     }
-    if (name.endsWith('-')) {
-      return { valid: false, error: 'Change name cannot end with a hyphen' };
+    if (name.endsWith("-")) {
+      return { valid: false, error: "Change name cannot end with a hyphen" }
     }
     if (/--/.test(name)) {
-      return { valid: false, error: 'Change name cannot contain consecutive hyphens' };
+      return { valid: false, error: "Change name cannot contain consecutive hyphens" }
     }
     if (/[^a-z0-9-]/.test(name)) {
-      return { valid: false, error: 'Change name can only contain lowercase letters, numbers, and hyphens' };
+      return { valid: false, error: "Change name can only contain lowercase letters, numbers, and hyphens" }
     }
 
-    return { valid: false, error: 'Change name must follow kebab-case convention (e.g., add-auth, refactor-db)' };
+    return { valid: false, error: "Change name must follow kebab-case convention (e.g., add-auth, refactor-db)" }
   }
 
-  return { valid: true };
+  return { valid: true }
 }
 
 /**
@@ -130,41 +130,35 @@ export function validateChangeName(name: string): ValidationResult {
  * const result = await createChange('/path/to/project', 'add-auth', { schema: 'my-workflow' })
  * console.log(result.schema) // 'my-workflow'
  */
-export async function createChange(
-  projectRoot: string,
-  name: string,
-  options: CreateChangeOptions = {}
-): Promise<CreateChangeResult> {
+export async function createChange(projectRoot: string, name: string, options: CreateChangeOptions = {}): Promise<CreateChangeResult> {
   // Validate the name first
-  const validation = validateChangeName(name);
+  const validation = validateChangeName(name)
   if (!validation.valid) {
-    throw new Error(validation.error);
+    throw new Error(validation.error)
   }
 
-  const defaultSchema = options.defaultSchema ?? DEFAULT_SCHEMA;
+  const defaultSchema = options.defaultSchema ?? DEFAULT_SCHEMA
 
   // Determine schema: explicit option → project config → supplied default
-  let schemaName: string;
+  let schemaName: string
   if (options.schema) {
-    schemaName = options.schema;
+    schemaName = options.schema
   } else {
     // Try to read from project config
     try {
-      const config = readProjectConfig(projectRoot);
-      schemaName = config?.schema ?? defaultSchema;
+      const config = readProjectConfig(projectRoot)
+      schemaName = config?.schema ?? defaultSchema
     } catch {
       // If config read fails, use default
-      schemaName = defaultSchema;
+      schemaName = defaultSchema
     }
   }
 
   // Validate the resolved schema
-  validateSchemaName(schemaName, projectRoot);
+  validateSchemaName(schemaName, projectRoot)
 
-  const schema = resolveSchema(schemaName, projectRoot);
-  const skipsSpecs = !schema.artifacts.some(artifact =>
-    isSpecsArtifactPath(artifact.generates)
-  );
+  const schema = resolveSchema(schemaName, projectRoot)
+  const skipsSpecs = !schema.artifacts.some((artifact) => isSpecsArtifactPath(artifact.generates))
 
   // Creating a change may scaffold or complete the root itself (an
   // implicit root, or a config-only/incomplete clone). Never leave a
@@ -172,37 +166,38 @@ export async function createChange(
   // specs/ and changes/archive/ exist, and write a config only when
   // none exists. The config records the PROJECT default schema, never
   // a one-change --schema override.
-  const openspecDir = path.join(projectRoot, 'openspec');
-  const changesDir = options.changesDir ?? path.join(openspecDir, 'changes');
-  const changeDir = path.join(changesDir, name);
-  await FileSystemUtils.createDirectory(changesDir);
+  const openspecDir = path.join(projectRoot, "openspec")
+  const changesDir = options.changesDir ?? path.join(openspecDir, "changes")
+  const changeDir = path.join(changesDir, name)
+  await FileSystemUtils.createDirectory(changesDir)
   // Only the caller that creates the change may report a successful scaffold.
   try {
-    await mkdir(changeDir);
+    await mkdir(changeDir)
   } catch (error) {
-    if (isNodeErrorCode(error, 'EEXIST') && await FileSystemUtils.directoryExists(changeDir)) {
-      throw new Error(`Change '${name}' already exists at ${changeDir}`);
+    if (isNodeErrorCode(error, "EEXIST") && (await FileSystemUtils.directoryExists(changeDir))) {
+      throw new Error(`Change '${name}' already exists at ${changeDir}`)
     }
-    throw error;
+    throw error
   }
-  await FileSystemUtils.createDirectory(path.join(openspecDir, 'specs'));
-  await FileSystemUtils.createDirectory(path.join(openspecDir, 'changes', 'archive'));
-  const configPath = path.join(openspecDir, 'config.yaml');
-  const configYmlPath = path.join(openspecDir, 'config.yml');
-  if (
-    !(await FileSystemUtils.fileExists(configPath)) &&
-    !(await FileSystemUtils.fileExists(configYmlPath))
-  ) {
-    await FileSystemUtils.writeFile(configPath, `schema: ${defaultSchema}\n`);
+  await FileSystemUtils.createDirectory(path.join(openspecDir, "specs"))
+  await FileSystemUtils.createDirectory(path.join(openspecDir, "changes", "archive"))
+  const configPath = path.join(openspecDir, "config.yaml")
+  const configYmlPath = path.join(openspecDir, "config.yml")
+  if (!(await FileSystemUtils.fileExists(configPath)) && !(await FileSystemUtils.fileExists(configYmlPath))) {
+    await FileSystemUtils.writeFile(configPath, `schema: ${defaultSchema}\n`)
   }
 
   // Write metadata file with schema and creation date
-  writeChangeMetadata(changeDir, {
-    schema: schemaName,
-    created: formatLocalDate(),
-    ...(skipsSpecs ? { skip_specs: true } : {}),
-    ...options.metadata,
-  }, projectRoot);
+  writeChangeMetadata(
+    changeDir,
+    {
+      schema: schemaName,
+      created: formatLocalDate(),
+      ...(skipsSpecs ? { skip_specs: true } : {}),
+      ...options.metadata,
+    },
+    projectRoot,
+  )
 
-  return { schema: schemaName, changeDir };
+  return { schema: schemaName, changeDir }
 }

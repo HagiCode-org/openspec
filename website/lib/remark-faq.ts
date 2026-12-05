@@ -9,16 +9,16 @@
 // getLLMText (lib/source.ts) round-trips the accordions back to `##` headings.
 
 interface Node {
-  type: string;
-  depth?: number;
-  value?: string;
-  children?: Node[];
-  [key: string]: unknown;
+  type: string
+  depth?: number
+  value?: string
+  children?: Node[]
+  [key: string]: unknown
 }
 
 function toText(node: Node): string {
-  if (node.type === 'text' || node.type === 'inlineCode') return node.value ?? '';
-  return (node.children ?? []).map(toText).join('');
+  if (node.type === "text" || node.type === "inlineCode") return node.value ?? ""
+  return (node.children ?? []).map(toText).join("")
 }
 
 // Matches github-slugger for plain-text titles, which is what the sync'd
@@ -26,49 +26,44 @@ function toText(node: Node): string {
 function slugify(title: string): string {
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9 -]/g, '')
+    .replace(/[^a-z0-9 -]/g, "")
     .trim()
-    .replace(/\s+/g, '-');
+    .replace(/\s+/g, "-")
 }
 
 function accordion(title: string, children: Node[]): Node {
   return {
-    type: 'mdxJsxFlowElement',
-    name: 'Accordion',
+    type: "mdxJsxFlowElement",
+    name: "Accordion",
     attributes: [
-      { type: 'mdxJsxAttribute', name: 'title', value: title },
-      { type: 'mdxJsxAttribute', name: 'id', value: slugify(title) },
+      { type: "mdxJsxAttribute", name: "title", value: title },
+      { type: "mdxJsxAttribute", name: "id", value: slugify(title) },
     ],
     children,
-  };
+  }
 }
 
 export function remarkFaq() {
   return (tree: Node, file: { stem?: string | null }) => {
-    if (file.stem !== 'faq' || !tree.children) return;
+    if (file.stem !== "faq" || !tree.children) return
 
-    const first = tree.children.findIndex(
-      (child) => child.type === 'heading' && child.depth === 2,
-    );
-    if (first === -1) return;
+    const first = tree.children.findIndex((child) => child.type === "heading" && child.depth === 2)
+    if (first === -1) return
 
-    const accordions: Node[] = [];
-    let title: string | undefined;
-    let body: Node[] = [];
+    const accordions: Node[] = []
+    let title: string | undefined
+    let body: Node[] = []
     for (const child of tree.children.slice(first)) {
-      if (child.type === 'heading' && child.depth === 2) {
-        if (title !== undefined) accordions.push(accordion(title, body));
-        title = toText(child);
-        body = [];
+      if (child.type === "heading" && child.depth === 2) {
+        if (title !== undefined) accordions.push(accordion(title, body))
+        title = toText(child)
+        body = []
       } else {
-        body.push(child);
+        body.push(child)
       }
     }
-    if (title !== undefined) accordions.push(accordion(title, body));
+    if (title !== undefined) accordions.push(accordion(title, body))
 
-    tree.children = [
-      ...tree.children.slice(0, first),
-      { type: 'mdxJsxFlowElement', name: 'Accordions', attributes: [], children: accordions },
-    ];
-  };
+    tree.children = [...tree.children.slice(0, first), { type: "mdxJsxFlowElement", name: "Accordions", attributes: [], children: accordions }]
+  }
 }
