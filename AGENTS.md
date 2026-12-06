@@ -1,0 +1,64 @@
+# AGENTS.md
+
+This file guides AI coding agents working on the `@fission-ai/openspec` CLI in this repository.
+
+## Fork (HagiCode)
+
+This repository is HagiCode's fork of `Fission-AI/OpenSpec`. Its workflow form is `local-hub-source-fork`.
+
+- Remotes: `origin` is the NAS Gitea hub and the working remote. `github` is the public host (`HagiCode-org/openspec`), which `sync-main` keeps in step with the hub. `upstream` is `Fission-AI/OpenSpec`.
+- Work on `main`. Commit, then `git push origin main`. Do not push to `upstream`, and do not push to `github` directly.
+- To bring upstream in: fetch `upstream`, merge its default branch into `main`, push to `origin`. Do not rebase history that is already on the hub, and do not force-push.
+- Fork-only CI: `.gitea/workflows/sync-main.yml` fast-forwards GitHub's `main` from the hub and never forces it. `.github/workflows/hagicode-single-file-release.yml` (manual, input `upstream_tag`) rebuilds an upstream release as one Node-runnable file and publishes it as a GitHub Release of this repository, with the same tag name. It does not publish to npm.
+- Upstream's `CONTRIBUTING.md` (issue first, PRs from maintainers) describes the public project. The fork rules above govern this repository.
+
+## Layout
+
+```
+bin/openspec.js        # CLI entry (runs the built output in dist/)
+build.js               # Build script (runs tsc, then bundles)
+src/
+├── cli/               # Command definitions only (name, options, help); keep imports light
+├── commands/          # Command implementations, loaded lazily from the definitions
+├── core/              # Shared core logic
+├── prompts/, ui/      # Interactive prompts and terminal UI
+├── telemetry/         # Usage telemetry
+├── utils/             # Helpers
+└── index.ts           # Package entry
+test/                  # Vitest suites (cli-e2e, commands, core, helpers, fixtures); see test/AGENTS.md
+scripts/               # Release and maintenance scripts (for example hagicode-single-file.mjs, pack-version-check.mjs)
+schemas/               # Workflow schemas
+openspec/              # This project's own specs and changes (dogfooding), not product code
+.changeset/            # Pending changesets for user-facing changes
+website/, docs/        # Documentation site and docs sources
+```
+
+## Commands
+
+Node 22.20.0 or later and pnpm are required (`packageManager` in `package.json`).
+
+```bash
+pnpm install
+pnpm build                        # tests run against the build output
+pnpm test                         # full suite (vp test run)
+pnpm exec vitest run test/path/to/file.test.ts                          # one file
+pnpm exec vitest run test/path/to/file.test.ts -t "case name"           # one case
+pnpm exec tsc --noEmit
+pnpm lint
+pnpm dev:cli                      # build, then run bin/openspec.js
+```
+
+CI runs the build, `tsc --noEmit`, `pnpm lint` and the tests. A green local run of the same commands means a green CI run.
+
+If a change affects users, run `pnpm changeset` and commit the file it generates.
+
+## Conventions
+
+- **Keep the CLI fast to start.** A command's definition (in `src/cli/index.ts` or `src/cli/commands/<name>.ts`) imports nothing heavy and no other command's code. Its implementation (in `src/commands/<name>.ts` or `src/core/`) is loaded inside the action with `await import()`. `test/cli-e2e/startup-modules.test.ts` checks this and has a list of commands to extend when you add one.
+- **Cross-platform paths.** Build expected paths with `path.join` or `path.relative`, and canonicalize existing paths before comparing identities. The details are in `test/AGENTS.md`.
+- **Specs are for features.** Bug and docs fixes do not change `openspec/`.
+
+## Traps
+
+- `dist/` can be stale. Run `pnpm build` before focused CLI tests when implementation changes may leave it behind.
+- Formatting and lint config is in `vite.config.ts` (Vite+). Do not add a second formatter config.
