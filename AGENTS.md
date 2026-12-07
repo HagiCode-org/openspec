@@ -8,6 +8,7 @@ This repository is HagiCode's fork of `Fission-AI/OpenSpec`. Its workflow form i
 
 - Remotes: `origin` is the NAS Gitea hub and the working remote. `github` is the public host (`HagiCode-org/openspec`), which `sync-main` keeps in step with the hub. `upstream` is `Fission-AI/OpenSpec`.
 - Work on `main`. Commit, then `git push origin main`. Do not push to `upstream`, and do not push to `github` directly.
+- `README.md` is upstream's project overview (its badges and links point to `Fission-AI/OpenSpec`). Do not edit it in this fork.
 - To bring upstream in: fetch `upstream`, merge its default branch into `main`, push to `origin`. Do not rebase history that is already on the hub, and do not force-push.
 - Fork-only CI: `.gitea/workflows/sync-main.yml` fast-forwards GitHub's `main` from the hub and never forces it. `.github/workflows/hagicode-single-file-release.yml` (manual, input `upstream_tag`) rebuilds an upstream release as one Node-runnable file and publishes it as a GitHub Release of this repository, with the same tag name. It does not publish to npm.
 - Upstream's `CONTRIBUTING.md` (issue first, PRs from maintainers) describes the public project. The fork rules above govern this repository.
