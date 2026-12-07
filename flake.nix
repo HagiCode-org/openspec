@@ -45,7 +45,6 @@
               ./build.js
               ./vitest.config.ts
               ./vitest.setup.ts
-              ./eslint.config.js
             ];
           };
 
