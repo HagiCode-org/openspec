@@ -150,6 +150,8 @@ jobs:
           tag_object="$(gh api "repos/${UPSTREAM_REPO}/git/ref/tags/${UPSTREAM_TAG}" --jq .object.sha)"
           echo "upstream tag object: ${tag_object}"
           existing="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq .object.sha 2>/dev/null || true)"
+          # On a missing ref `gh api` prints the 404 error body to stdout, so only a 40-hex SHA counts as "exists".
+          [[ "$existing" =~ ^[0-9a-f]{40}$ ]] || existing=""
           created=0
           if [ -z "$existing" ]; then
             gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${RELEASE_TAG}" -f sha="${tag_object}" >/dev/null
