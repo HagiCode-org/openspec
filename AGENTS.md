@@ -29,6 +29,7 @@ src/
 test/                  # Vitest suites (cli-e2e, commands, core, helpers, fixtures); see test/AGENTS.md
 scripts/               # Release and maintenance scripts (for example hagicode-single-file.mjs, pack-version-check.mjs)
 schemas/               # Workflow schemas
+skills/                # Generated skills.sh SKILL.md copies (do not hand-edit; see Traps)
 openspec/              # This project's own specs and changes (dogfooding), not product code
 .changeset/            # Pending changesets for user-facing changes
 website/, docs/        # Documentation site and docs sources
@@ -49,7 +50,7 @@ pnpm lint
 pnpm dev:cli                      # build, then run bin/openspec.js
 ```
 
-CI runs the build, `tsc --noEmit`, `pnpm lint` and the tests. A green local run of the same commands means a green CI run.
+CI runs `pnpm install --frozen-lockfile`, the build, `tsc --noEmit`, `pnpm lint` and the tests. The tests run on Linux, macOS and Windows with Node 22.20.0, and Linux also on Node 22 and 24. CI also validates the Nix flake when Nix-related files change, and validates changesets on PRs that touch `.changeset/`. A green local run of the commands above on Linux is necessary, not sufficient.
 
 If a change affects users, run `pnpm changeset` and commit the file it generates.
 
@@ -63,3 +64,6 @@ If a change affects users, run `pnpm changeset` and commit the file it generates
 
 - `dist/` can be stale. Run `pnpm build` before focused CLI tests when implementation changes may leave it behind.
 - Formatting and lint config is in `vite.config.ts` (Vite+). Do not add a second formatter config.
+- `skills/<name>/SKILL.md` is generated, and `test/core/templates/skillssh-parity.test.ts` checks the committed copies against it. After a skill template change, run `pnpm build && pnpm generate:skills`. Do not edit the copies by hand.
+- Template edits also change the golden hashes pinned in `test/core/templates/skill-templates-parity.test.ts`. Refresh them with `pnpm build && pnpm regen:parity-hashes`.
+- Any change to `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` also needs the pnpm dependency hash in `flake.nix` refreshed with `bash scripts/update-flake.sh`. CI's Nix check fails on a stale hash. CI installs with `--frozen-lockfile`, so commit the lockfile with the dependency change.
