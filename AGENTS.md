@@ -32,6 +32,7 @@ schemas/               # Workflow schemas
 skills/                # Generated skills.sh SKILL.md copies (do not hand-edit; see Traps)
 openspec/              # This project's own specs and changes (dogfooding), not product code
 .changeset/            # Pending changesets for user-facing changes
+.hagicode/             # project.yaml: workflow form (local-hub-source-fork) and skill kits
 website/, docs/        # Documentation site and docs sources
 ```
 
