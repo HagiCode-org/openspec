@@ -17,7 +17,7 @@ This repository is HagiCode's fork of `Fission-AI/OpenSpec`. Its workflow form i
 
 ```
 bin/openspec.js        # CLI entry (runs the built output in dist/)
-build.js               # Build script (runs tsc, then bundles)
+build.js               # Build script (cleans dist/, then runs tsc)
 src/
 ├── cli/               # Command definitions only (name, options, help); keep imports light
 ├── commands/          # Command implementations, loaded lazily from the definitions
@@ -28,12 +28,15 @@ src/
 └── index.ts           # Package entry
 test/                  # Vitest suites (cli-e2e, commands, core, helpers, fixtures); see test/AGENTS.md
 scripts/               # Release and maintenance scripts (for example hagicode-single-file.mjs, pack-version-check.mjs)
+                       # scripts/binary/ builds the standalone executables (.github/workflows/binaries.yml)
 schemas/               # Workflow schemas
 skills/                # Generated skills.sh SKILL.md copies (do not hand-edit; see Traps)
 openspec/              # This project's own specs and changes (dogfooding), not product code
 .changeset/            # Pending changesets for user-facing changes
 .hagicode/             # project.yaml: workflow form (local-hub-source-fork) and skill kits
-website/, docs/        # Documentation site and docs sources
+docs-lab/              # Docs sources the website builds from (see docs-lab/README.md)
+website/               # Documentation site
+docs/                  # Older docs tree, no longer used by the site
 ```
 
 ## Commands
