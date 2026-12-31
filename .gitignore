@@ -171,3 +171,13 @@ opencode.json
 dist-bin/
 *.bun-build
 .vitest/
+
+# macOS
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+.fseventsd
+.TemporaryItems
+__MACOSX/
